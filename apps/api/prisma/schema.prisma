@@ -1,0 +1,234 @@
+// BTS Code Universe — modelo de dados (PRD §13).
+// Conteúdo privado (testes ocultos, soluções de referência) fica apenas aqui e no backend.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Difficulty {
+  easy
+  medium
+  hard
+}
+
+enum SubmissionStatus {
+  accepted
+  wrong_answer
+  runtime_error
+  time_limit_exceeded
+  compilation_error
+  internal_error
+}
+
+enum ProgressStatus {
+  not_started
+  in_progress
+  completed
+}
+
+model User {
+  id          String   @id @default(uuid()) @db.Uuid
+  displayName String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  submissions   Submission[]
+  progress      UserChallengeProgress[]
+  achievements  UserAchievement[]
+  drafts        CodeDraft[]
+  favorites     MusicFavorite[]
+  musicHistory  MusicHistory[]
+}
+
+model LearningLevel {
+  id              String @id @default(uuid()) @db.Uuid
+  slug            String @unique
+  name            String
+  description     String
+  order           Int    @unique
+  totalChallenges Int
+
+  challenges Challenge[]
+}
+
+model Challenge {
+  id                 String     @id @default(uuid()) @db.Uuid
+  /// Número global estável (1..100), usado para ordenação e referência humana.
+  number             Int        @unique
+  slug               String     @unique
+  title              String
+  /// Narrativa ficcional (BTS), separada da especificação formal (PRD §6.2).
+  story              String
+  /// Especificação técnica do problema.
+  description        String
+  difficulty         Difficulty
+  primaryTopic       String
+  secondaryTopics    String[]
+  learningLevelId    String     @db.Uuid
+  order              Int
+  inputDescription   String
+  outputDescription  String
+  constraints        String[]
+  learningObjectives String[]
+  /// Exemplos públicos com explicações: [{ input, output, explanation }].
+  examples           Json
+  /// Dicas progressivas: string[].
+  hints              Json
+  /// Assinatura da função: { name, params: [{ name, type }], returnType, comparator }.
+  signature          Json
+  /// Código inicial por linguagem: { python: "..." }.
+  starterCode        Json
+  /// PRIVADO. Soluções de referência por linguagem. Nunca retornar pela API pública.
+  referenceSolution  Json
+  solutionExplanation String
+  timeComplexity     String
+  spaceComplexity    String
+  supportedLanguages String[]
+  /// Hash do conteúdo de origem, para seeds idempotentes.
+  contentHash        String
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  learningLevel LearningLevel           @relation(fields: [learningLevelId], references: [id])
+  testCases     TestCase[]
+  submissions   Submission[]
+  progress      UserChallengeProgress[]
+  drafts        CodeDraft[]
+
+  @@unique([learningLevelId, order])
+  @@index([difficulty])
+  @@index([primaryTopic])
+}
+
+model TestCase {
+  id             String  @id @default(uuid()) @db.Uuid
+  challengeId    String  @db.Uuid
+  /// Argumentos da função, serializados em JSON: { "nums": [1,2], "target": 3 }.
+  input          Json
+  expectedOutput Json
+  /// Testes ocultos só são acessíveis à camada de execução do backend.
+  isHidden       Boolean
+  order          Int
+
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@unique([challengeId, order])
+  @@index([challengeId, isHidden])
+}
+
+model Submission {
+  id              String           @id @default(uuid()) @db.Uuid
+  userId          String           @db.Uuid
+  challengeId     String           @db.Uuid
+  language        String
+  sourceCode      String
+  status          SubmissionStatus
+  passedTests     Int
+  totalTests      Int
+  /// Tempo em milissegundos (maior entre os lotes executados), se disponível.
+  executionTimeMs Int?
+  /// Memória em KB, se disponível.
+  memoryKb        Int?
+  createdAt       DateTime         @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@index([userId, challengeId, createdAt])
+  @@index([userId, createdAt])
+}
+
+model UserChallengeProgress {
+  id                        String         @id @default(uuid()) @db.Uuid
+  userId                    String         @db.Uuid
+  challengeId               String         @db.Uuid
+  status                    ProgressStatus @default(in_progress)
+  attempts                  Int            @default(0)
+  /// Houve submissão reprovada antes da primeira aprovação (conquista "Debugging Queen").
+  failedBeforeAccepted      Boolean        @default(false)
+  /// Índices das dicas já vistas.
+  viewedHints               Int[]          @default([])
+  completedAt               DateTime?
+  firstAcceptedSubmissionId String?        @unique @db.Uuid
+  lastAttemptAt             DateTime?
+  createdAt                 DateTime       @default(now())
+  updatedAt                 DateTime       @updatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, challengeId])
+  @@index([userId, status])
+}
+
+/// Rascunhos de código persistidos no backend (PRD §16).
+model CodeDraft {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  challengeId String   @db.Uuid
+  language    String
+  sourceCode  String
+  updatedAt   DateTime @updatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, challengeId, language])
+}
+
+model Achievement {
+  id          String @id @default(uuid()) @db.Uuid
+  slug        String @unique
+  name        String
+  description String
+  icon        String
+  /// Critério configurável, validado no backend (ex.: { "type": "completed_count", "count": 5 }).
+  criteria    Json
+  order       Int
+
+  users UserAchievement[]
+}
+
+model UserAchievement {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid
+  achievementId String   @db.Uuid
+  unlockedAt    DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+}
+
+model MusicFavorite {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  youtubeVideoId String
+  title          String
+  thumbnailUrl   String
+  channelTitle   String
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, youtubeVideoId])
+}
+
+model MusicHistory {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  youtubeVideoId String
+  title          String
+  playedAt       DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, playedAt])
+}

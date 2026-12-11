@@ -1,0 +1,26 @@
+{
+  "name": "bts-code-universe",
+  "private": true,
+  "description": "Plataforma gamificada e não oficial (fan-made) para aprender algoritmos com Python, inspirada no BTS.",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build:packages": "pnpm --filter './packages/**' build",
+    "dev": "pnpm build:packages && pnpm --parallel --filter @bts/api --filter @bts/web dev",
+    "dev:api": "pnpm build:packages && pnpm --filter @bts/api dev",
+    "dev:web": "pnpm --filter @bts/shared build && pnpm --filter @bts/web dev",
+    "dev:db": "pnpm --filter @bts/api db:embedded",
+    "db:migrate": "pnpm --filter @bts/api db:migrate",
+    "db:seed": "pnpm --filter @bts/api db:seed",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm build:packages && pnpm -r typecheck",
+    "test": "pnpm build:packages && pnpm -r test",
+    "challenges:validate": "pnpm --filter @bts/challenges validate",
+    "challenges:build-tests": "pnpm --filter @bts/challenges build-tests"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}

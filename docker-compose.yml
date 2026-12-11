@@ -1,0 +1,102 @@
+# BTS Code Universe — ambiente local.
+#
+#   docker compose up -d db                      # só o banco (para rodar api/web com pnpm dev)
+#   docker compose --profile judge0 up -d        # banco + Judge0 (execução de código)
+#   docker compose --profile app --profile judge0 up -d --build   # tudo em containers
+#
+# Judge0 exige container privilegiado e, em hosts com cgroup v2 (WSL2, distros recentes),
+# pode exigir ajuste do host. Veja docs/JUDGE0.md.
+
+name: bts-code-universe
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: bts
+      POSTGRES_PASSWORD: bts
+      POSTGRES_DB: bts_code_universe
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bts -d bts_code_universe"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://bts:bts@db:5432/bts_code_universe
+      FRONTEND_URL: http://localhost:8080
+      # Dentro da rede do Compose o Judge0 é alcançado pelo nome do serviço.
+      JUDGE0_BASE_URL: ${JUDGE0_INTERNAL_URL:-http://judge0-server:2358}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+      args:
+        VITE_API_URL: http://localhost:3000/api
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - api
+
+  # ── Judge0 CE (execução isolada) ────────────────────────────────────────────
+  judge0-server:
+    profiles: ["judge0"]
+    image: judge0/judge0:1.13.1
+    env_file: docker/judge0/judge0.conf
+    ports:
+      - "127.0.0.1:2358:2358"
+    privileged: true
+    restart: unless-stopped
+    depends_on:
+      - judge0-db
+      - judge0-redis
+
+  judge0-workers:
+    profiles: ["judge0"]
+    image: judge0/judge0:1.13.1
+    command: ["./scripts/workers"]
+    env_file: docker/judge0/judge0.conf
+    privileged: true
+    restart: unless-stopped
+    depends_on:
+      - judge0-db
+      - judge0-redis
+
+  judge0-db:
+    profiles: ["judge0"]
+    image: postgres:16-alpine
+    env_file: docker/judge0/judge0.conf
+    volumes:
+      - judge0-db-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  judge0-redis:
+    profiles: ["judge0"]
+    image: redis:7-alpine
+    command: ["sh", "-c", "redis-server --appendonly no --requirepass \"$$REDIS_PASSWORD\""]
+    env_file: docker/judge0/judge0.conf
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  judge0-db-data:

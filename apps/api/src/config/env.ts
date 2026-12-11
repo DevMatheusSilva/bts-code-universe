@@ -1,0 +1,38 @@
+import { z } from 'zod';
+
+const optionalString = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => (v ? v : undefined));
+
+/**
+ * Configuração validada na inicialização. Falha cedo e com mensagem clara se algo obrigatório faltar.
+ * Integrações opcionais (Judge0, YouTube) podem ficar vazias: a aplicação sobe e degrada com elegância.
+ */
+export const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  DATABASE_URL: z.string().url({ message: 'DATABASE_URL deve ser uma URL postgresql:// válida' }),
+  FRONTEND_URL: z.string().url().default('http://localhost:5173'),
+
+  JUDGE0_BASE_URL: optionalString.pipe(z.string().url().optional()),
+  JUDGE0_AUTH_TOKEN: optionalString,
+  /** Header usado para autenticar no Judge0 (self-hosted: X-Auth-Token). */
+  JUDGE0_AUTH_HEADER: z.string().default('X-Auth-Token'),
+  /** ID da linguagem Python no Judge0. CE 1.13.x: 71 = Python 3.8.1. */
+  JUDGE0_PYTHON_LANGUAGE_ID: z.coerce.number().int().positive().default(71),
+
+  YOUTUBE_API_KEY: optionalString,
+});
+
+export type AppEnv = z.infer<typeof envSchema>;
+
+export function validateEnv(raw: Record<string, unknown>): AppEnv {
+  const result = envSchema.safeParse(raw);
+  if (!result.success) {
+    const issues = result.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
+    throw new Error(`Configuração de ambiente inválida:\n${issues}`);
+  }
+  return result.data;
+}

@@ -1,0 +1,39 @@
+{
+  "name": "@bts/challenges",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Contrato, harness de execução, comparadores, conteúdo e validador dos 100 desafios. PRIVADO: contém testes ocultos e soluções de referência. Nunca importar no frontend.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.js"
+    },
+    "./content": {
+      "types": "./dist/content/index.d.ts",
+      "import": "./dist/content/index.js",
+      "require": "./dist/content/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "validate": "tsx scripts/validate.ts",
+    "build-tests": "tsx scripts/build-tests.ts"
+  },
+  "dependencies": {
+    "@bts/shared": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,97 @@
+# Plano de implementação — BTS Code Universe
+
+Documento vivo. Especificação oficial: [`PRD.md`](./PRD.md). Relatórios por fase: [`PROGRESS.md`](./PROGRESS.md).
+
+## Decisões tomadas
+
+| Tema | Decisão | Motivo |
+|---|---|---|
+| Execução | **Judge0 CE 1.13.1 via Docker** (profile `judge0`), adaptador atrás de interface | Decisão da usuária; sandbox real |
+| Runtime Python | **3.8** (language_id 71) — validador usa o mesmo | É o Python do Judge0 CE 1.13.x |
+| Comparação | No backend (TS); Judge0 recebe só argumentos | Saídas ocultas nunca saem do servidor |
+| Idioma | Interface e conteúdo em pt-BR (títulos traduzidos) | PRD §1 + decisão da usuária |
+| Visual JK | Ilustração SVG original estilizada; substituível por asset fornecido | Decisão da usuária; direitos de imagem |
+| Monorepo | pnpm workspaces: `apps/{api,web}`, `packages/{shared,challenges}` | PRD §12.3 |
+| Stack | Node 26 LTS, TS 6.0, NestJS 12, Prisma 7.10 (+adapter-pg), PostgreSQL 18, React 19.3, Vite 8, Tailwind 4, React Router 8, TanStack Query 5 | Versões estáveis atuais (Prisma 8 ainda RC; TS 7 não é usado pelo Nest CLI) |
+| Usuária | Única, ID fixo no seed; `CurrentUserService` é o ponto de troca para auth | PRD §13 (sem auth elaborada) |
+| Rascunhos | Persistidos no backend (`CodeDraft`) + cache local | PRD §16 |
+| Conteúdo | Arquivos versionados (`challenge.ts` + `.py` + `tests.json`) → seed no banco | Revisável, validável, reprodutível |
+
+## Fases
+
+Legenda: ✅ concluída · 🟡 em andamento · ⬜ pendente
+
+### ✅ Fase 0 — Inspeção e planejamento
+Repositório continha só o PRD. Ambiente sem Node/Python/Docker/sudo; runtimes instalados em `~/.local`.
+
+### ✅ Fase 1 — Fundação técnica
+Monorepo, API NestJS (config validada, Prisma, health, erros padronizados, helmet, CORS, limite de corpo,
+throttling, Swagger), schema completo + migration, seed idempotente, frontend (design system, layout
+responsivo, rotas, status real da API), Docker Compose (db, api, web, Judge0), `.env.example`.
+
+### ✅ Fase 1b — Contrato dos desafios (antecipada do PRD)
+Schema Zod, sistema de tipos, harness Python, comparadores, avaliação, gerador de código inicial, carregador,
+validador + `build-tests`, 3 desafios completos.
+
+### ⬜ Fase 2 — Experiência central de aprendizado
+- [ ] Seed dos desafios (via `@bts/challenges/content`), com recusa de desafios inválidos
+- [ ] API: `GET /challenges`, `/challenges/:slug`, `/levels`, `/levels/:slug/challenges` (sem ocultos/solução)
+- [ ] API: rascunhos (`GET/PUT /drafts/:challengeId`)
+- [ ] Web: Dashboard com progresso real, Trilha, listagem com filtros, página do desafio
+- [ ] Web: Monaco (lazy-load, tema roxo, Python), reset, rascunho local + backend
+- [ ] Web: painel de resultados; Run/Submit ligados à API
+- [ ] Teste: resposta pública nunca contém `tests`/`referenceSolution`/`output` oculto
+- Critério: um desafio funcional ponta a ponta (com Judge0 real na máquina da usuária)
+
+### ⬜ Fase 3 — Execução e avaliação
+- [ ] `ExecutionProvider` + adaptador Judge0 (`wait=false` + polling com backoff e timeout)
+- [ ] Mapeamento de status do Judge0 → `ExecutionOutcome` (testado com respostas gravadas)
+- [ ] Run (exemplos visíveis) × Submit (todos, ocultos agregados)
+- [ ] Submissões persistidas; progresso idempotente; falha do provedor não conta tentativa
+- [ ] Rate limit específico de execução; limite de tamanho do código; sanitização de erros
+- [ ] `pnpm judge0:check` (verificação real do Judge0 configurado)
+
+### ⬜ Fase 4 — Experiência BTS
+Celebração do JK (primeira vez; feedback menor nas seguintes), mensagens por marco, conquistas
+configuráveis (tabela do PRD §11), animações com `prefers-reduced-motion`, ilustrações SVG.
+
+### ⬜ Fase 5 — Sala de Música
+Busca YouTube Data API v3 no backend (validação, cache, quota, rate limit), fallback por link,
+IFrame Player API, favoritos e histórico persistidos, estados de carregamento/erro/vazio.
+
+### 🟡 Fase 6 — Banco de 100 desafios (frente própria, contínua)
+Lotes de ~10, validador verde a cada lote. Progresso: **3/100**.
+
+| Nível | Meta | Prontos |
+|---|---|---|
+| Debut | 20 | 3 |
+| HYYH | 25 | 0 |
+| Love Yourself | 25 | 0 |
+| Map of the Soul | 20 | 0 |
+| BTS Legend | 10 | 0 |
+
+### ⬜ Fase 7 — Qualidade e entrega
+E2E Playwright (jornada PRD §17), responsividade, fronteiras de segurança (bundle sem conteúdo privado),
+persistência, fallbacks, README/deploy, relatório final, `challenges:validate --complete`.
+
+## Funcionalidades testáveis de forma independente
+
+| Componente | Como é testado |
+|---|---|
+| Harness + avaliação | Python 3.8 real (`packages/challenges`) |
+| Validador de conteúdo | Fixtures positivas e negativas |
+| Comparadores / tipos | Unitários |
+| Adaptador Judge0 | HTTP mockado com respostas reais gravadas + `judge0:check` contra Judge0 real |
+| Motor de conquistas | Funções puras |
+| Progresso / submissões | Integração com PostgreSQL embarcado real |
+| YouTube | HTTP mockado; fallback sem chave |
+| Telas | Vitest + Testing Library + MSW; E2E Playwright |
+
+## Riscos abertos
+
+1. **Judge0 + cgroup v2** na máquina da usuária (ver `docs/JUDGE0.md`). Sem isso, Run/Submit não funcionam
+   de verdade — a UI mostra o estado com honestidade, mas o critério da Fase 2/3 depende disso.
+2. **Docker não validado no sandbox de desenvolvimento** (não há Docker aqui): Dockerfiles e Compose
+   precisam ser testados na máquina da usuária.
+3. **Volume de autoria** dos 97 desafios restantes, com qualidade e sem repetição de mecânica.
+4. **Tamanho dos testes**: cada submissão envia todas as entradas ocultas; limite de 512 KB por desafio.

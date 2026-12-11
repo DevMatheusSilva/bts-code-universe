@@ -1,0 +1,65 @@
+# Judge0 — execução isolada de código
+
+O BTS Code Universe **nunca** executa código da aprendiz no processo da API nem no navegador (PRD §14).
+Toda execução vai para o [Judge0 CE](https://github.com/judge0/judge0), que roda cada programa num sandbox
+(`isolate`) com limites de CPU, memória, processos e sem rede.
+
+## Subindo localmente (Docker)
+
+```bash
+docker compose --profile judge0 up -d
+```
+
+Isso sobe quatro containers: `judge0-server` (API REST na porta `127.0.0.1:2358`), `judge0-workers`,
+`judge0-db` (PostgreSQL interno do Judge0) e `judge0-redis`.
+
+Depois, no `.env` da raiz:
+
+```env
+JUDGE0_BASE_URL=http://localhost:2358
+JUDGE0_AUTH_TOKEN=            # igual a AUTHN_TOKEN em docker/judge0/judge0.conf (vazio = sem auth)
+JUDGE0_PYTHON_LANGUAGE_ID=71  # Judge0 CE 1.13.x: Python 3.8.1
+```
+
+Quando a própria API roda no Compose (`--profile app`), ela acessa o Judge0 por `http://judge0-server:2358`.
+
+## ⚠️ cgroup v2 (WSL2, Ubuntu 22.04+, Fedora, etc.)
+
+O Judge0 1.13.x usa o `isolate` com **cgroup v1**. Em hosts com cgroup v2 puro (padrão em distros recentes
+e no WSL2 com kernel 6.x), as submissões costumam falhar com status *Internal Error* e mensagens como
+`Failed to create control group`. Contornos conhecidos — **valide no seu ambiente**:
+
+- **Linux nativo (GRUB):** adicione `systemd.unified_cgroup_hierarchy=0` em `GRUB_CMDLINE_LINUX`
+  (`/etc/default/grub`), rode `sudo update-grub` e reinicie.
+- **WSL2:** em `%UserProfile%\.wslconfig`:
+  ```ini
+  [wsl2]
+  kernelCommandLine = systemd.unified_cgroup_hierarchy=0
+  ```
+  Depois `wsl --shutdown` e abra o WSL de novo. Confira com `stat -fc %T /sys/fs/cgroup/`
+  (`tmpfs` = v1/híbrido, ok; `cgroup2fs` = v2 puro).
+
+Como verificar que funciona de verdade (a ferramenta `pnpm judge0:check` chega na Fase 3):
+
+```bash
+curl -s -X POST 'http://localhost:2358/submissions/?base64_encoded=false&wait=false' \
+  -H 'Content-Type: application/json' \
+  -d '{"language_id":71,"source_code":"print(sum([1,2,3]))"}'
+# → {"token":"..."}; depois:
+curl -s 'http://localhost:2358/submissions/<token>?base64_encoded=false'
+# → status.id 3 ("Accepted") e stdout "6\n"
+```
+
+## Por que Python 3.8?
+
+É o Python padrão do Judge0 CE 1.13.x (language_id 71). O validador de conteúdo roda as soluções de
+referência com **Python 3.8 local** para garantir que tudo o que publicamos funciona no mesmo runtime.
+O harness compila o código da aprendiz com `from __future__ import annotations`, então anotações modernas
+como `list[int]` funcionam mesmo no 3.8.
+
+## Segurança do contrato com o Judge0
+
+- O Judge0 recebe o **programa** (harness + código da aprendiz) e, pelo stdin, **apenas os argumentos** dos testes.
+- As **saídas esperadas nunca saem do backend**: a comparação acontece na API (`@bts/challenges/evaluate`).
+- Limites de execução são definidos pelo backend, nunca pelo cliente (PRD §14.4).
+- Chamadas usam `wait=false` + polling (PRD §14.4); `ENABLE_WAIT_RESULT=false` no `judge0.conf`.

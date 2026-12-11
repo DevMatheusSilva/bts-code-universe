@@ -1,0 +1,19 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Dependências autorizadas a rodar scripts de instalação (binários nativos).
+allowBuilds:
+  "@embedded-postgres/linux-x64": true
+  "@prisma/engines": true
+  "@swc/core": true
+  esbuild: true
+  prisma: true
+  "@scarf/scarf": false
+
+minimumReleaseAgeExclude:
+  - jsdom@31.2.0
+  - lucide-react@1.90.0
+  - "@playwright/test@1.66.0"
+  - playwright-core@1.66.0
+  - playwright@1.66.0

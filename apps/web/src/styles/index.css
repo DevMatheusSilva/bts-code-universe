@@ -1,0 +1,144 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/unbounded';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/jetbrains-mono';
+
+/*
+ * BTS Code Universe — design tokens (PRD §4).
+ * Roxo sonhador, superfícies escuras, brilhos suaves. Ajustados para contraste AA
+ * sobre o fundo (#100D1C): texto principal ≈ 17:1, secundário ≈ 8:1, primário ≈ 4.9:1.
+ */
+@theme {
+  --color-bg: #100d1c;
+  --color-surface: #1b1630;
+  --color-elevated: #261e3d;
+  --color-line: #3a2f5a;
+  --color-line-soft: #2a2244;
+
+  --color-primary: #8b5cf6;
+  --color-primary-strong: #7c4ef0;
+  --color-secondary: #a78bfa;
+  --color-accent: #d8b4fe;
+
+  --color-text: #f8f5ff;
+  --color-muted: #b7aec9;
+  --color-faint: #8a80a3;
+
+  --color-success: #86d7b0;
+  --color-error: #f28a9b;
+  --color-warning: #f4ce8a;
+
+  --font-display: 'Unbounded Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', monospace;
+
+  --radius-card: 1.25rem;
+  --shadow-glow: 0 0 0 1px rgb(167 139 250 / 0.12), 0 12px 40px -12px rgb(139 92 246 / 0.35);
+  --shadow-soft: 0 8px 30px -12px rgb(0 0 0 / 0.6);
+
+  --animate-twinkle: twinkle 6s ease-in-out infinite;
+  --animate-float: float 8s ease-in-out infinite;
+
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 0.9; }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-bg font-sans text-text antialiased;
+    min-height: 100dvh;
+  }
+
+  h1, h2, h3 {
+    @apply font-display tracking-tight;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  code, kbd, pre, samp {
+    @apply font-mono;
+  }
+
+  ::selection {
+    background: rgb(139 92 246 / 0.45);
+  }
+
+  /* Foco visível e consistente em todos os elementos interativos (PRD §20). */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+    border-radius: 0.5rem;
+  }
+}
+
+@layer components {
+  /* Fundo estrelado sutil e fixo. Decorativo: aria-hidden no elemento. */
+  .starfield {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(1200px 600px at 85% -10%, rgb(139 92 246 / 0.18), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgb(216 180 254 / 0.08), transparent 60%),
+      var(--color-bg);
+  }
+  .starfield::before,
+  .starfield::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 12% 18%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 34% 72%, #e9ddff 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 58% 28%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 77% 64%, #d8b4fe 50%, transparent 51%),
+      radial-gradient(1px 1px at 91% 12%, #fff 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 22% 92%, #e9ddff 50%, transparent 51%),
+      radial-gradient(1px 1px at 66% 88%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 46% 46%, #d8b4fe 50%, transparent 51%);
+    background-size: 640px 640px;
+    animation: var(--animate-twinkle);
+  }
+  .starfield::after {
+    background-size: 900px 900px;
+    background-position: 200px 120px;
+    animation-delay: -3s;
+  }
+
+  .card {
+    @apply rounded-[var(--radius-card)] border border-line-soft bg-surface/80 backdrop-blur-sm;
+    box-shadow: var(--shadow-soft);
+  }
+
+  .text-gradient {
+    background: linear-gradient(100deg, var(--color-accent), var(--color-secondary) 45%, var(--color-primary));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* Respeita a preferência por menos movimento (PRD §20). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
