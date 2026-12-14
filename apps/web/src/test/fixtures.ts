@@ -1,5 +1,6 @@
 /** Dados de exemplo no formato exato da API (tipos de @bts/shared). Usados só nos testes. */
 import type {
+  AchievementView,
   ChallengeDetail,
   ChallengeSummary,
   ExecutionResultView,
@@ -122,6 +123,7 @@ export const submitWrong: SubmitResultView = {
     progress: { status: 'in_progress', attempts: 1, completedAt: null },
     solution: null,
     nextChallenge: null,
+    celebration: null,
   },
 };
 
@@ -137,5 +139,21 @@ export const submitAccepted: SubmitResultView = {
     progress: { status: 'completed', attempts: 2, completedAt: '2026-12-14T10:00:00.000Z' },
     solution: { explanation: 'Use um **set**.', timeComplexity: 'O(n)', spaceComplexity: 'O(n)' },
     nextChallenge: { slug: 'proximo', number: 3, title: 'O Próximo' },
+    celebration: {
+      challengeTitle: 'A Coleção de Photocards',
+      completedCount: 1,
+      totalChallenges: 100,
+      milestones: [{ kind: 'first_challenge' }],
+      nextMilestone: { target: 5, current: 1 },
+      newAchievements: [
+        { slug: 'first-purple-note', name: 'Primeira Nota Roxa', description: 'Conclua seu primeiro desafio.', icon: 'music', unlocked: true, unlockedAt: '2026-12-14T10:00:00.000Z', progress: { current: 1, target: 1 } },
+      ],
+    },
   },
 };
+
+export const achievements: AchievementView[] = [
+  { slug: 'first-purple-note', name: 'Primeira Nota Roxa', description: 'Conclua seu primeiro desafio.', icon: 'music', unlocked: true, unlockedAt: '2026-12-13T10:00:00.000Z', progress: { current: 1, target: 1 } },
+  { slug: 'army-beginner', name: 'ARMY Iniciante', description: 'Conclua 5 desafios.', icon: 'sparkles', unlocked: false, unlockedAt: null, progress: { current: 1, target: 5 } },
+  { slug: 'debugging-queen', name: 'Debugging Queen', description: 'Seja aprovada num desafio em que você já tinha sido reprovada.', icon: 'bug', unlocked: true, unlockedAt: '2026-12-13T11:00:00.000Z', progress: { current: 1, target: 1 } },
+];

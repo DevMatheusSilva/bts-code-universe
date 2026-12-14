@@ -16,6 +16,10 @@ describe('Dashboard', () => {
     expect(screen.getByText('3 dias')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Progresso geral' })).toHaveAttribute('aria-valuenow', '1');
     expect(screen.getByRole('link', { name: /#1 O Estoque de Leite de Banana/ })).toBeInTheDocument();
+
+    const recent = await screen.findByRole('list', { name: 'Conquistas recentes' });
+    const items = within(recent).getAllByRole('listitem');
+    expect(items.map((i) => i.textContent)).toEqual(['Debugging Queen', 'Primeira Nota Roxa']);
   });
 
   it('comemora quando todos os publicados foram concluídos', async () => {

@@ -67,8 +67,26 @@ test('jornada completa de aprendizagem', async ({ page, context }) => {
   await expect(results.getByText(/exemplos passaram/)).toBeVisible();
 
   await page.getByRole('button', { name: /enviar/i }).click();
+
+  // Primeira conclusão: comemoração completa (houve reprovação antes → Debugging Queen também).
+  const party = page.getByRole('dialog', { name: /O Estoque de Leite de Banana/ });
+  await expect(party).toBeVisible();
+  await expect(party.getByText(/seu primeiro desafio!/i)).toBeVisible();
+  await expect(party.getByText('Primeira Nota Roxa')).toBeVisible();
+  await expect(party.getByText('Debugging Queen')).toBeVisible();
+  await expect(party.getByText('1/5')).toBeVisible();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: 'test-results/screens/03a-celebration.png' });
+  await page.keyboard.press('Escape');
+  await expect(party).toBeHidden();
+
   await expect(results.getByText(/desafio concluído! seu progresso foi salvo/i)).toBeVisible();
   await page.screenshot({ path: 'test-results/screens/03-accepted.png' });
+
+  // Enviar de novo: só o feedback menor, sem comemoração completa.
+  await page.getByRole('button', { name: /enviar/i }).click();
+  await expect(results.getByText(/aceito de novo|revisitar|de novo e com estilo/i)).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await results.getByRole('button', { name: /ver explicação da solução/i }).click();
   await expect(page.getByText(/Tempo: O\(n \+ m\)/)).toBeVisible();
 
@@ -77,11 +95,15 @@ test('jornada completa de aprendizagem', async ({ page, context }) => {
   await page.reload();
   await expect(page.locator('.view-lines')).toContainText('stock.get(flavor, 0) + 1');
   await page.getByRole('tab', { name: /submissões/i }).click();
-  await expect(page.getByRole('tabpanel').getByText('Aceito')).toBeVisible();
+  await expect(page.getByRole('tabpanel').getByText('Aceito')).toHaveCount(2);
 
   await page.goto('/');
   await expect(page.getByText('1/100')).toBeVisible();
   await expect(page.getByRole('link', { name: /#1 O Estoque de Leite de Banana/ })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Conquistas recentes' })).toContainText('Primeira Nota Roxa');
+  await page.goto('/conquistas');
+  await expect(page.getByRole('region', { name: 'Desbloqueadas' }).getByRole('listitem')).toHaveCount(2);
+  await page.screenshot({ path: 'test-results/screens/06-achievements.png', fullPage: true });
   await page.goto('/aprender');
   await expect(page.getByText('1/20')).toBeVisible();
   await page.screenshot({ path: 'test-results/screens/04-path.png', fullPage: true });

@@ -110,6 +110,13 @@ describe('Run/Submit ponta a ponta (API real + duplo de teste do Judge0 com Pyth
     expect(body.submission.solution?.timeComplexity).toBe(target.spec.timeComplexity);
     expect(body.submission.nextChallenge?.number).toBe(2);
 
+    // Comemoração da primeira conclusão: marco, próximo marco e conquistas novas.
+    const celebration = body.submission.celebration!;
+    expect(celebration).toMatchObject({ challengeTitle: target.spec.title, completedCount: 1, totalChallenges: 100, nextMilestone: { target: 5, current: 1 } });
+    expect(celebration.milestones).toEqual([{ kind: 'first_challenge' }]);
+    // Houve reprovação antes: Debugging Queen junto com a Primeira Nota Roxa.
+    expect(celebration.newAchievements.map((a) => a.slug).sort()).toEqual(['debugging-queen', 'first-purple-note']);
+
     const progress = await prisma.userChallengeProgress.findFirstOrThrow({ where: { challengeId: challenge.id } });
     expect(progress.failedBeforeAccepted).toBe(true);
     expect(progress.firstAcceptedSubmissionId).toBe(body.submission.submissionId);
@@ -126,8 +133,24 @@ describe('Run/Submit ponta a ponta (API real + duplo de teste do Judge0 com Pyth
   it('resolver de novo não perde a conclusão; errar depois também não', async () => {
     const again = await submit(target.reference).expect(200);
     expect(again.body.submission.firstCompletion).toBe(false);
+    expect(again.body.submission.celebration).toBeNull();
     const wrong = await submit(`def ${fn}(delivered, drunk):\n    return {}\n`).expect(200);
     expect(wrong.body.submission.progress.status).toBe('completed');
+  });
+
+  it('conquistas: lista com progresso e desbloqueadas em ordem', async () => {
+    const all = await request(http).get('/api/achievements').expect(200);
+    expect(all.body).toHaveLength(13);
+    const bySlug = Object.fromEntries(all.body.map((a: { slug: string }) => [a.slug, a]));
+    expect(bySlug['first-purple-note']).toMatchObject({ unlocked: true, progress: { current: 1, target: 1 } });
+    expect(bySlug['army-beginner']).toMatchObject({ unlocked: false, unlockedAt: null, progress: { current: 1, target: 5 } });
+    expect(bySlug['map-of-the-soul'].progress).toEqual({ current: 0, target: 20 });
+    expect(bySlug['tree-whisperer'].progress.target).toBe(8);
+
+    const unlocked = await request(http).get('/api/achievements/unlocked').expect(200);
+    expect(unlocked.body.map((a: { slug: string }) => a.slug).sort()).toEqual(['debugging-queen', 'first-purple-note']);
+    // Idempotente: consultar de novo não duplica.
+    expect(await prisma.userAchievement.count()).toBe(2);
   });
 
   it('histórico e detalhe das submissões', async () => {

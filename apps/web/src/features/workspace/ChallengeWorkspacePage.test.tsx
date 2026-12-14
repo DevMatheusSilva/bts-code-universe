@@ -50,6 +50,21 @@ describe('Workspace do desafio', () => {
     expect(body).toEqual({ challengeId: detail.id, language: 'python', sourceCode: detail.starterCode.python });
   });
 
+  it('resolver de novo não repete a comemoração completa', async () => {
+    server.use(
+      http.post(`${API}/submissions/submit`, () =>
+        HttpResponse.json({ ...submitAccepted, submission: { ...submitAccepted.submission, firstCompletion: false, celebration: null } }),
+      ),
+    );
+    await openWorkspace();
+    await userEvent.click(screen.getByRole('button', { name: /enviar/i }));
+    const results = screen.getByRole('region', { name: 'Resultados' });
+    expect(await within(results).findByRole('heading', { name: 'Aceito' })).toBeInTheDocument();
+    expect(within(results).queryByText(/desafio concluído! seu progresso foi salvo/i)).not.toBeInTheDocument();
+    expect(within(results).getByText(/aceito de novo|revisitar|de novo e com estilo/i)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('Enviar com erro: resume os ocultos sem detalhes e encoraja', async () => {
     server.use(http.post(`${API}/submissions/submit`, () => HttpResponse.json(submitWrong)));
     await openWorkspace();
@@ -69,6 +84,17 @@ describe('Workspace do desafio', () => {
     );
     await openWorkspace();
     await userEvent.click(screen.getByRole('button', { name: /enviar/i }));
+
+    // Primeira conclusão: comemoração completa com arte fan-made, mensagem do marco e conquista nova.
+    const dialog = await screen.findByRole('dialog', { name: 'A Coleção de Photocards' });
+    expect(within(dialog).getByRole('img', { name: /ilustração fan-made/i })).toBeInTheDocument();
+    expect(within(dialog).getByText(/seu primeiro desafio!/i)).toBeInTheDocument();
+    expect(within(dialog).getByText('1/5')).toBeInTheDocument();
+    expect(within(dialog).getByText('Primeira Nota Roxa')).toBeInTheDocument();
+    expect(within(dialog).getByText(/não são falas nem imagens do Jungkook/i)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Continuar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
     expect(await screen.findByText(/desafio concluído! seu progresso foi salvo/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /próximo: #3 o próximo/i })).toHaveAttribute('href', '/desafios/proximo');
     await userEvent.click(screen.getByRole('button', { name: /ver explicação da solução/i }));

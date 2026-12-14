@@ -1,6 +1,7 @@
 import type { ExecutionRequest, ExecutionResultView, SubmissionDetail, SubmissionHistoryItem, SubmitResultView } from '@bts/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api-client';
+import { achievementKeys } from './achievements';
 import { queryKeys } from './query-keys';
 
 export function useRunCode() {
@@ -19,6 +20,7 @@ export function useSubmitCode(slug: string) {
       void qc.invalidateQueries({ queryKey: queryKeys.challengesAll });
       void qc.invalidateQueries({ queryKey: queryKeys.levels });
       void qc.invalidateQueries({ queryKey: queryKeys.progress });
+      void qc.invalidateQueries({ queryKey: achievementKeys.all });
     },
   });
 }

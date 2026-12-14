@@ -10,6 +10,7 @@ import { ArrowRight, CheckCircle2, CircleAlert, Clock, Cpu, EyeOff, Lock, Rotate
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
+import { REPEAT_MESSAGES } from '@/features/celebration/messages';
 import { Spinner } from '@/components/ui/Spinner';
 import { cn } from '@/components/ui/cn';
 import { ApiError } from '@/services/api-client';
@@ -94,7 +95,9 @@ function AcceptedCard({ result, onShowSolution }: { result: SubmitResultView; on
   return (
     <div className="rounded-2xl border border-success/30 bg-success/10 p-4">
       <p className="font-semibold text-success">
-        {submission.firstCompletion ? 'Desafio concluído! Seu progresso foi salvo. 💜' : 'Aceito de novo — o desafio continua concluído. 💜'}
+        {submission.firstCompletion
+          ? 'Desafio concluído! Seu progresso foi salvo. 💜'
+          : REPEAT_MESSAGES[submission.submissionId.charCodeAt(0) % REPEAT_MESSAGES.length]}
       </p>
       {submission.solution && (
         <p className="mt-1 text-sm text-text/90">

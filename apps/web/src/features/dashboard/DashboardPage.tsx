@@ -8,6 +8,8 @@ import { DifficultyBadge } from '@/components/ui/DifficultyBadge';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { PageLoading } from '@/components/ui/Spinner';
+import { AchievementIcon } from '@/components/ui/AchievementIcon';
+import { useUnlockedAchievements } from '@/services/achievements';
 import { useProgress } from '@/services/challenges';
 import { encouragementFor } from './encouragements';
 
@@ -20,6 +22,28 @@ function Stat({ icon: Icon, label, value, hint }: { icon: LucideIcon; label: str
       <dd className="mt-2 font-display text-2xl font-semibold">{value}</dd>
       {hint && <dd className="mt-1 text-xs text-faint">{hint}</dd>}
     </div>
+  );
+}
+
+function RecentAchievements() {
+  const query = useUnlockedAchievements();
+  if (query.isPending) return <p className="mt-2 text-sm text-faint">Carregando…</p>;
+  if (query.isError) return <p className="mt-2 text-sm text-faint">Não foi possível carregar as conquistas.</p>;
+  if (query.data.length === 0) return <p className="mt-2 text-sm text-muted">Conclua seu primeiro desafio para ganhar a Primeira Nota Roxa. 💜</p>;
+  return (
+    <>
+      <ul className="mt-3 space-y-2" aria-label="Conquistas recentes">
+        {query.data.slice(0, 3).map((a) => (
+          <li key={a.slug} className="flex items-center gap-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-warning/15 text-warning">
+              <AchievementIcon name={a.icon} className="size-4" />
+            </span>
+            <span className="text-sm font-semibold">{a.name}</span>
+          </li>
+        ))}
+      </ul>
+      <Link to="/conquistas" className="mt-3 inline-block text-sm text-accent hover:underline">Ver todas as conquistas</Link>
+    </>
   );
 }
 
@@ -146,7 +170,7 @@ export function DashboardPage() {
               <h3 className="mt-6 flex items-center gap-2 text-sm font-semibold text-muted">
                 <Trophy aria-hidden className="size-4 text-secondary" /> Conquistas recentes
               </h3>
-              <p className="mt-1 text-sm text-faint">O sistema de conquistas chega na próxima etapa (Fase 4).</p>
+              <RecentAchievements />
             </section>
           </div>
         </>

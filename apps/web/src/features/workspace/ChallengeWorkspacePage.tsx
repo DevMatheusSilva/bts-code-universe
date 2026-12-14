@@ -3,6 +3,7 @@ import { Play, RotateCcw, Send, TriangleAlert } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
+import { CelebrationModal } from '@/features/celebration/CelebrationModal';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { PageLoading, Spinner } from '@/components/ui/Spinner';
 import { ApiError } from '@/services/api-client';
@@ -42,6 +43,7 @@ function Workspace({ challenge }: { challenge: ChallengeDetail }) {
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [tab, setTab] = useState<ProblemTab>('description');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [celebrating, setCelebrating] = useState<SubmitResultView['submission'] | null>(null);
   const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(resetTimer.current), []);
 
@@ -54,7 +56,11 @@ function Workspace({ challenge }: { challenge: ChallengeDetail }) {
     setOutcome(null);
     const req = { challengeId: challenge.id, language, sourceCode: draft.code };
     const callbacks = {
-      onSuccess: (result: ExecutionResultView | SubmitResultView) => setOutcome({ kind: 'result', result }),
+      onSuccess: (result: ExecutionResultView | SubmitResultView) => {
+        setOutcome({ kind: 'result', result });
+        // Comemoração completa só na primeira conclusão (o backend decide e manda os dados).
+        if ('submission' in result && result.submission.celebration) setCelebrating(result.submission);
+      },
       onError: (error: unknown) => setOutcome({ kind: 'error', error, action }),
     };
     if (action === 'run') run.mutate(req, callbacks);
@@ -77,6 +83,14 @@ function Workspace({ challenge }: { challenge: ChallengeDetail }) {
   const errorLine = result?.status === 'compilation_error' ? (result.setupError?.line ?? null) : null;
 
   return (
+    <>
+    {celebrating?.celebration && (
+      <CelebrationModal
+        celebration={celebrating.celebration}
+        nextChallenge={celebrating.nextChallenge}
+        onClose={() => setCelebrating(null)}
+      />
+    )}
     <SplitPane
       left={<ProblemPanel challenge={challenge} tab={tab} onTabChange={setTab} onLoadCode={draft.update} />}
       right={
@@ -147,6 +161,7 @@ function Workspace({ challenge }: { challenge: ChallengeDetail }) {
         </div>
       }
     />
+    </>
   );
 }
 

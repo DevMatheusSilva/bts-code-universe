@@ -66,3 +66,11 @@ pnpm dev               # API em http://localhost:3000/api · Web em http://local
 Todas documentadas em [`.env.example`](.env.example). A aplicação sobe sem `JUDGE0_BASE_URL` e sem
 `YOUTUBE_API_KEY`: a execução de código fica indisponível com aviso claro e a busca musical usa o modo alternativo.
 Somente variáveis `VITE_*` chegam ao navegador — nunca coloque segredos nelas.
+
+## Personalização
+
+- **Arte da comemoração**: troque o arquivo em `apps/web/src/assets/celebration/` (svg, png, webp ou jpg) e
+  ajuste o import em `index.ts`. Use só arte própria, licenciada ou fan-made, nunca fotos copiadas.
+- **Conquistas**: edite `apps/api/src/modules/achievements/achievement-catalog.ts` e rode `pnpm db:seed`.
+  Os critérios são validados e reavaliados para o histórico existente.
+- **Mensagens de comemoração**: `apps/web/src/features/celebration/messages.ts`.

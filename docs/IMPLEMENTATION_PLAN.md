@@ -16,6 +16,8 @@ Documento vivo. Especificação oficial: [`PRD.md`](./PRD.md). Relatórios por f
 | Usuária | Única, ID fixo no seed; `CurrentUserService` é o ponto de troca para auth | PRD §13 (sem auth elaborada) |
 | Rascunhos | Persistidos no backend (`CodeDraft`) + cache local | PRD §16 |
 | Conteúdo | Arquivos versionados (`challenge.ts` + `.py` + `tests.json`) → seed no banco | Revisável, validável, reprodutível |
+| Motor de execução | **Reavaliar por último** (antes da Fase 7). Opção líder: provedor próprio com CPython-WASI via `wasmtime` atrás do `ExecutionProvider` (protótipo de 1–2 h antes de decidir) | Docker/Judge0 é pesado para um presente de uma pessoa; decisão da usuária em 2026-12-14 |
+| Conquistas | Catálogo em código (`achievement-catalog.ts`) → seed no banco; critérios em JSON validados por zod e reavaliados retroativamente; uma conquista liberada nunca é retirada | PRD §11 (configurável) + §11.1 |
 
 ## Fases
 
@@ -52,9 +54,10 @@ Pendente para fechar o critério: rodar uma vez com o **Judge0 real via Docker**
 - [x] Histórico de submissões na interface (ver código, carregar no editor)
 - [x] Teste com todos os desafios publicados: referência aceita, código inicial reprovado
 
-### ⬜ Fase 4 — Experiência BTS
+### ✅ Fase 4 — Experiência BTS
 Celebração do JK (primeira vez; feedback menor nas seguintes), mensagens por marco, conquistas
-configuráveis (tabela do PRD §11), animações com `prefers-reduced-motion`, ilustrações SVG.
+configuráveis (tabela do PRD §11), animações com `prefers-reduced-motion`, ilustração SVG original.
+Pendente da usuária: trocar a arte placeholder (`apps/web/src/assets/celebration/`) quando tiver uma melhor.
 
 ### ⬜ Fase 5 — Sala de Música
 Busca YouTube Data API v3 no backend (validação, cache, quota, rate limit), fallback por link,

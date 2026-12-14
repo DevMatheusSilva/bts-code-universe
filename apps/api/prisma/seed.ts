@@ -5,6 +5,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { DEFAULT_USER_ID, DEFAULT_USER_NAME } from '../src/common/user/default-user';
 import { PrismaClient } from '../src/generated/prisma/client';
 import { LEVEL_SEED } from './levels';
+import { seedAchievements } from './seed-achievements';
 import { seedChallenges, type ChallengeSeedReport } from './seed-challenges';
 
 /** Seed idempotente: pode rodar várias vezes sem duplicar nem apagar progresso. */
@@ -29,6 +30,7 @@ export async function seed(prisma: PrismaClient): Promise<ChallengeSeedReport> {
     });
   }
 
+  await seedAchievements(prisma);
   return seedChallenges(prisma);
 }
 

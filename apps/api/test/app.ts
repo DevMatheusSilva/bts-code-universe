@@ -40,10 +40,11 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<NestE
   return app;
 }
 
-/** Apaga o histórico da aprendiz (submissões, progresso, rascunhos) entre arquivos de teste. */
+/** Apaga o histórico da aprendiz (submissões, progresso, rascunhos, conquistas) entre arquivos de teste. */
 export async function resetLearnerData(app: NestExpressApplication): Promise<void> {
   const prisma = app.get(PrismaService);
   await prisma.submission.deleteMany();
   await prisma.userChallengeProgress.deleteMany();
   await prisma.codeDraft.deleteMany();
+  await prisma.userAchievement.deleteMany();
 }

@@ -223,6 +223,8 @@ export interface SubmissionOutcome {
   /** Explicação da solução, liberada no aceite (PRD §6.8). */
   solution: SolutionView | null;
   nextChallenge: ChallengeLink | null;
+  /** Presente só na primeira conclusão do desafio: dispara a comemoração completa. */
+  celebration: CelebrationInfo | null;
 }
 
 export interface SubmitResultView extends ExecutionResultView {
@@ -244,4 +246,47 @@ export interface SubmissionHistoryItem {
 
 export interface SubmissionDetail extends SubmissionHistoryItem {
   sourceCode: string;
+}
+
+// ── Conquistas e comemoração ────────────────────────────────────────────────
+
+export interface AchievementView {
+  slug: string;
+  name: string;
+  description: string;
+  /** Nome do ícone (mapeado no frontend). */
+  icon: string;
+  unlocked: boolean;
+  unlockedAt: string | null;
+  progress: { current: number; target: number };
+}
+
+export const MILESTONE_KINDS = [
+  'first_challenge',
+  'completed_5',
+  'completed_10',
+  'completed_25',
+  'completed_50',
+  'first_medium',
+  'first_hard',
+  'level_completed',
+  'all_completed',
+] as const;
+export type MilestoneKind = (typeof MILESTONE_KINDS)[number];
+
+export interface Milestone {
+  kind: MilestoneKind;
+  /** Nome do nível, quando kind = level_completed. */
+  levelName?: string;
+}
+
+/** Dados para a comemoração da primeira conclusão (PRD §7). */
+export interface CelebrationInfo {
+  challengeTitle: string;
+  completedCount: number;
+  totalChallenges: number;
+  milestones: Milestone[];
+  /** Próximo marco de quantidade (5, 10, 25...), ou null quando tudo foi concluído. */
+  nextMilestone: { target: number; current: number } | null;
+  newAchievements: AchievementView[];
 }

@@ -1,5 +1,5 @@
 import type { HealthResponse } from '@bts/shared';
-import { detail, levels, progressSummary, summaries } from './fixtures';
+import { achievements, detail, levels, progressSummary, summaries } from './fixtures';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
@@ -33,6 +33,8 @@ export const defaultHandlers = [
     return HttpResponse.json({ challengeId: params.id, ...body, updatedAt: new Date().toISOString() });
   }),
   http.get(`${API}/challenges/:id/submissions`, () => HttpResponse.json([])),
+  http.get(`${API}/achievements`, () => HttpResponse.json(achievements)),
+  http.get(`${API}/achievements/unlocked`, () => HttpResponse.json(achievements.filter((a) => a.unlocked).reverse())),
 ];
 
 export const server = setupServer(...defaultHandlers);

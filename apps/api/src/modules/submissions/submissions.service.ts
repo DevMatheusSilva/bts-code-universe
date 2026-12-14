@@ -17,6 +17,7 @@ import type {
 import type { Submission } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { progressView, toLink } from '../challenges/challenge.mapper';
+import { AchievementsService } from '../achievements/achievements.service';
 import { ExecutionGate } from '../execution/execution-gate';
 import { EXECUTION_PROVIDER, limitsFor, type ExecutionProvider } from '../execution/execution-provider';
 import { ProgressService } from '../progress/progress.service';
@@ -39,6 +40,7 @@ export class SubmissionsService {
     private readonly progress: ProgressService,
     @Inject(EXECUTION_PROVIDER) private readonly provider: ExecutionProvider,
     private readonly gate: ExecutionGate,
+    private readonly achievements: AchievementsService,
   ) {}
 
   /** Run: só os exemplos visíveis. Não conta tentativa nem conclui o desafio (PRD §6.5). */
@@ -55,7 +57,7 @@ export class SubmissionsService {
     if (view.status === 'internal_error') {
       // Falha nossa (harness/conteúdo), não da aprendiz: não registra tentativa.
       const progress = await this.prisma.userChallengeProgress.findUnique({ where: { userId_challengeId: { userId, challengeId: challenge.id } } });
-      return { ...view, mode: 'submit', submission: { submissionId: '', firstCompletion: false, progress: progressView(progress), solution: null, nextChallenge: null } };
+      return { ...view, mode: 'submit', submission: { submissionId: '', firstCompletion: false, progress: progressView(progress), solution: null, nextChallenge: null, celebration: null } };
     }
 
     const accepted = view.status === 'accepted';
@@ -103,6 +105,8 @@ export class SubmissionsService {
     });
 
     const next = accepted ? await this.progress.nextChallenge(userId, challenge.number) : null;
+    // Comemoração completa só na primeira conclusão (PRD §7.3).
+    const celebration = firstCompletion ? await this.achievements.celebrate(userId, challenge.id, challenge.title) : null;
     return {
       ...view,
       mode: 'submit',
@@ -114,6 +118,7 @@ export class SubmissionsService {
           ? { explanation: challenge.solutionExplanation, timeComplexity: challenge.timeComplexity, spaceComplexity: challenge.spaceComplexity }
           : null,
         nextChallenge: next ? toLink(next) : null,
+        celebration,
       },
     };
   }
@@ -124,6 +129,7 @@ export class SubmissionsService {
       select: {
         id: true,
         number: true,
+        title: true,
         signature: true,
         timeLimitSeconds: true,
         supportedLanguages: true,

@@ -273,3 +273,57 @@ passar.**
   exemplo, no Redis). Hoje há só uma instância.
 - O cache de 15 s da saúde faz a interface levar até 15 s para perceber que o Judge0 voltou ou caiu. Durante
   esse intervalo, uma execução com o Judge0 fora do ar recebe 503 com mensagem clara.
+
+## Fase 4 — Experiência BTS (2026-12-14)
+
+### Entregue
+- **Conquistas configuráveis** (PRD §11):
+  - As 13 conquistas da tabela do PRD, com nomes em pt-BR, ficam em `apps/api/src/modules/achievements/achievement-catalog.ts`.
+  - O seed sincroniza o catálogo no banco. Os critérios ficam em JSON e são validados por zod: no seed, um
+    critério inválido é recusado; na leitura, ele é ignorado e registrado no log.
+  - Tipos de critério: quantidade, quantidade por dificuldade, nível completo, N desafios de um tópico,
+    todos os desafios de um tópico (com um mínimo, para não liberar cedo enquanto o banco ainda tem
+    poucos desafios), recuperação depois de reprovação (Debugging Queen) e os 100 desafios.
+  - A avaliação é retroativa: uma conquista nova no catálogo vale para o histórico existente. Uma
+    conquista liberada nunca é retirada (PRD §11.1).
+  - API: `GET /api/achievements` (todas, com progresso `current/target`) e `GET /api/achievements/unlocked`
+    (mais recentes primeiro).
+- **Comemoração da primeira conclusão** (PRD §7):
+  - Só aparece na primeira conclusão. Envios aceitos depois mostram um feedback menor e variado (§7.3).
+  - O backend devolve `celebration` no resultado do Enviar: título, marcos atingidos, próximo marco
+    (1, 5, 10, 25, 50, 100) e conquistas novas.
+  - O modal usa `<dialog>` nativo: o foco fica preso nele, Esc fecha e o conteúdo atrás fica inerte. Tem
+    confete em canvas (com corações), desligado com `prefers-reduced-motion`, a arte e a mensagem do marco
+    mais importante ou uma sorteada.
+  - Tem a barra do próximo marco, as conquistas novas, os botões "Continuar" e "Próximo desafio" e o aviso
+    fan-made.
+  - Marcos: primeiro desafio, 5/10/25/50, primeiro médio, primeiro difícil, nível completo e os 100.
+- **Arte**: ilustração SVG original (personagem chibi com orelhinhas de coelho, microfone e coração), feita
+  à mão para o projeto, sem foto nem imagem oficial. Para trocar, veja `apps/web/src/assets/celebration/index.ts`.
+- **Mensagens** (`features/celebration/messages.ts`): escritas pelo app. Nenhuma é atribuída ao Jungkook ou
+  ao BTS, e um teste garante isso.
+- **Conquistas na interface**: a página Conquistas (desbloqueadas com data; as que faltam com barra de
+  progresso) e "Conquistas recentes" no painel inicial.
+
+### Testes executados
+
+| Pacote | Testes | Resultado |
+|---|---|---|
+| `@bts/shared` | 4 | ✅ |
+| `@bts/challenges` | 40 | ✅ |
+| `@bts/api` | 72: regras de conquista, marcos e catálogo (tópicos existem, critérios válidos); integração: comemoração na 1ª conclusão com Debugging Queen + Primeira Nota Roxa, sem comemoração na 2ª, lista com progresso, idempotência | ✅ |
+| `@bts/web` | 41: comemoração completa × feedback menor, modal em StrictMode, página de conquistas, recentes no painel, mensagens | ✅ |
+| E2E Playwright | 2: a jornada agora cobre a comemoração real, o reenvio sem comemoração e a página de conquistas | ✅ |
+
+### Problemas encontrados e corrigidos
+- **O modal fechava sozinho em desenvolvimento.** O `close()` na limpeza do efeito disparava `onClose` no
+  StrictMode, que monta, desmonta e remonta. Só o E2E pegou, porque o jsdom não implementa `<dialog>`. A
+  correção foi tirar o `close()` da limpeza. Também entrou um polyfill mínimo de `<dialog>` no setup dos
+  testes e um teste em StrictMode. Confirmei que esse teste falha com o código antigo.
+
+### Limitações
+- A arte é um placeholder até a usuária fornecer outra.
+- "Encantadora de Árvores" e "Map of the Soul" dependem dos desafios desses tópicos e níveis, que ainda
+  não foram escritos (Fase 6).
+- No Chromium headless deste ambiente os emojis aparecem como "▯" por falta de fonte de emoji. Em
+  navegadores normais eles aparecem.
