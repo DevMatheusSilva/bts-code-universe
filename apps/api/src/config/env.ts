@@ -23,6 +23,11 @@ export const envSchema = z.object({
   /** ID da linguagem Python no Judge0. CE 1.13.x: 71 = Python 3.8.1. */
   JUDGE0_PYTHON_LANGUAGE_ID: z.coerce.number().int().positive().default(71),
 
+  /** Execuções simultâneas enviadas ao Judge0 por este processo da API. */
+  EXECUTION_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(4),
+  /** Execuções aguardando vaga; acima disso a API responde 429. */
+  EXECUTION_MAX_QUEUE: z.coerce.number().int().min(0).max(500).default(20),
+
   YOUTUBE_API_KEY: optionalString,
 
   /** Fuso usado para "dias seguidos" de estudo. */

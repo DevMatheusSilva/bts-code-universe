@@ -57,6 +57,7 @@ pnpm dev               # API em http://localhost:3000/api · Web em http://local
 | `pnpm typecheck` | Checagem de tipos de todo o monorepo |
 | `pnpm build` | Build de produção |
 | `pnpm challenges:validate` | Valida o banco de desafios executando as soluções pelo harness real |
+| `pnpm judge0:check` | Verifica o Judge0 configurado de verdade (limites, rede, todas as referências). `--record` grava respostas para os testes |
 | `pnpm e2e` | Jornada E2E no navegador (Playwright): sobe banco descartável, API real, web e o **duplo de teste** do Judge0 |
 | `pnpm challenges:build-tests` | Gera os testes ocultos a partir dos geradores (referência × força-bruta) |
 

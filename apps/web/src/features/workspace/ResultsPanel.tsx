@@ -146,9 +146,10 @@ export function ResultsPanel({ result, pending, error, onRetry, paramOrder, onSh
 
   if (error) {
     const unavailable = error instanceof ApiError && (error.status === 503 || error.isNetworkError);
+    const busy = error instanceof ApiError && error.status === 429;
     return (
       <div role="alert" className="m-4 rounded-2xl border border-warning/30 bg-warning/10 p-4 text-sm">
-        <p className="font-semibold text-warning">{unavailable ? 'Execução indisponível no momento' : 'Não foi possível executar'}</p>
+        <p className="font-semibold text-warning">{busy ? 'Aguarde um instante' : unavailable ? 'Execução indisponível no momento' : 'Não foi possível executar'}</p>
         <p className="mt-1 text-text/90">{error instanceof ApiError ? error.message : 'Ocorreu um erro inesperado.'}</p>
         <p className="mt-1 text-muted">Seu código está salvo. Isso não contou como tentativa.</p>
         {onRetry && (

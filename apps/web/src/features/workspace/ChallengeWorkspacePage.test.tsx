@@ -185,3 +185,37 @@ describe('Workspace do desafio', () => {
     expect(await screen.findByRole('heading', { name: 'Desafio não encontrado' }, { timeout: 5000 })).toBeInTheDocument();
   });
 });
+
+describe('Histórico de submissões', () => {
+  it('mostra o código de uma submissão antiga e carrega no editor', async () => {
+    server.use(
+      http.get(`${API}/challenges/:id/submissions`, () =>
+        HttpResponse.json([
+          { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', challengeId: detail.id, language: 'python', status: 'wrong_answer', passedTests: 3, totalTests: 4, executionTimeMs: 3, memoryKb: 9000, createdAt: '2026-12-14T10:00:00.000Z' },
+        ]),
+      ),
+      http.get(`${API}/submissions/:id`, () =>
+        HttpResponse.json({ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', challengeId: detail.id, language: 'python', status: 'wrong_answer', passedTests: 3, totalTests: 4, executionTimeMs: 3, memoryKb: 9000, createdAt: '2026-12-14T10:00:00.000Z', sourceCode: 'def antiga(): return 1' }),
+      ),
+    );
+    const { editor } = await openWorkspace();
+    await userEvent.click(screen.getByRole('tab', { name: /submissões/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /resposta incorreta/i }));
+    expect(await screen.findByText('def antiga(): return 1')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /carregar no editor/i }));
+    expect(editor.value).toBe('def antiga(): return 1');
+  });
+
+  it('pedido repetido (429) mostra aviso de espera', async () => {
+    server.use(
+      http.post(`${API}/submissions/run`, () =>
+        HttpResponse.json({ statusCode: 429, error: 'TOO_MANY_REQUESTS', message: 'Já existe uma execução sua em andamento. Espere ela terminar.', path: '', timestamp: '' }, { status: 429 }),
+      ),
+    );
+    await openWorkspace();
+    await userEvent.click(screen.getByRole('button', { name: /executar/i }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Aguarde um instante');
+    expect(alert).toHaveTextContent('execução sua em andamento');
+  });
+});

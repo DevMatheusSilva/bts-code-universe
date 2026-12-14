@@ -16,7 +16,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:embedded": "tsx scripts/embedded-postgres.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "judge0:check": "tsx scripts/judge0-check.ts"
   },
   "dependencies": {
     "@bts/challenges": "workspace:*",

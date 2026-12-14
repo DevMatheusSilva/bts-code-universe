@@ -39,16 +39,18 @@ submissões; Dashboard, Trilha, Listagem e Workspace (Monaco local, Run/Submit, 
 E2E no navegador. O **núcleo da Fase 3 foi antecipado** (era necessário para ter um desafio ponta a ponta).
 Pendente para fechar o critério: rodar uma vez com o **Judge0 real via Docker** na máquina da usuária.
 
-### 🟡 Fase 3 — Execução e avaliação (robustez)
+### ✅ Fase 3 — Execução e avaliação (robustez)
 - [x] `ExecutionProvider` + adaptador Judge0 (`wait=false` + polling com backoff e prazo)
 - [x] Mapeamento de status do Judge0 → `ExecutionOutcome` (testado com respostas no formato real)
 - [x] Run (exemplos visíveis) × Submit (todos, ocultos agregados e saneados)
 - [x] Submissões persistidas; progresso idempotente; falha do provedor não conta tentativa
 - [x] Rate limit específico de execução; limite de tamanho do código; detalhes do provedor só no log
-- [ ] `pnpm judge0:check` (verificação real do Judge0 configurado + saúde real em `/health`)
-- [ ] Limite de execuções simultâneas por processo (fila/semáforo) e resposta 429 clara
-- [ ] Testes do adaptador contra respostas gravadas do Judge0 real (capturadas na máquina da usuária)
-- [ ] Validar Docker Compose (`app` + `judge0`) de ponta a ponta
+- [x] `pnpm judge0:check` (verificação real do Judge0 configurado) + saúde real do Judge0 em `/health`
+- [x] Limite de execuções simultâneas por processo (fila/semáforo), uma por aprendiz, resposta 429 clara
+- [x] Infraestrutura de respostas gravadas (`judge0:check --record` + `judge0.recorded.spec.ts`) — **gravação pendente na máquina da usuária**
+- [ ] Validar Docker Compose (`app` + `judge0`) de ponta a ponta — **só na máquina da usuária** (revisado estaticamente; `judge0.conf` agora também montado como no compose oficial)
+- [x] Histórico de submissões na interface (ver código, carregar no editor)
+- [x] Teste com todos os desafios publicados: referência aceita, código inicial reprovado
 
 ### ⬜ Fase 4 — Experiência BTS
 Celebração do JK (primeira vez; feedback menor nas seguintes), mensagens por marco, conquistas

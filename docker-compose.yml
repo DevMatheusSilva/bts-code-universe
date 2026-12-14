@@ -63,6 +63,9 @@ services:
     profiles: ["judge0"]
     image: judge0/judge0:1.13.1
     env_file: docker/judge0/judge0.conf
+    # Como no compose oficial do Judge0: o servidor e os workers também leem /judge0.conf.
+    volumes:
+      - ./docker/judge0/judge0.conf:/judge0.conf:ro
     ports:
       - "127.0.0.1:2358:2358"
     privileged: true
@@ -76,6 +79,8 @@ services:
     image: judge0/judge0:1.13.1
     command: ["./scripts/workers"]
     env_file: docker/judge0/judge0.conf
+    volumes:
+      - ./docker/judge0/judge0.conf:/judge0.conf:ro
     privileged: true
     restart: unless-stopped
     depends_on:

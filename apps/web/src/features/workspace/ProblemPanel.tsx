@@ -1,5 +1,7 @@
 import { formatPythonArgs, formatPythonValue, SUBMISSION_STATUS_LABELS, type ChallengeDetail } from '@bts/shared';
-import { BookOpen, ChevronLeft, ChevronRight, History, Lightbulb, Lock, Sparkles, TriangleAlert } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, History, Lightbulb, Lock, Sparkles, TriangleAlert, Upload } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -10,7 +12,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { cn } from '@/components/ui/cn';
 import { ApiError } from '@/services/api-client';
 import { useRevealHint } from '@/services/challenges';
-import { useSubmissionHistory } from '@/services/submissions';
+import { fetchSubmission, useSubmissionHistory } from '@/services/submissions';
 
 export type ProblemTab = 'description' | 'hints' | 'solution' | 'submissions';
 
@@ -140,29 +142,58 @@ function Solution({ challenge }: { challenge: ChallengeDetail }) {
   );
 }
 
-function Submissions({ challengeId }: { challengeId: string }) {
+function SubmissionCode({ id, onLoadCode }: { id: string; onLoadCode: (code: string) => void }) {
+  const { data, isPending, isError } = useQuery({ queryKey: ['submission', id], queryFn: () => fetchSubmission(id), staleTime: Infinity });
+  if (isPending) return <Spinner label="Carregando código…" />;
+  if (isError) return <p className="text-sm text-error">Não foi possível carregar o código desta submissão.</p>;
+  return (
+    <div className="mt-2 space-y-2">
+      <pre className="max-h-64 overflow-auto rounded-xl border border-line-soft bg-bg/60 p-3 font-mono text-[0.8rem]">{data.sourceCode}</pre>
+      <Button size="sm" variant="secondary" onClick={() => onLoadCode(data.sourceCode)}>
+        <Upload aria-hidden className="size-4" /> Carregar no editor
+      </Button>
+    </div>
+  );
+}
+
+function Submissions({ challengeId, onLoadCode }: { challengeId: string; onLoadCode: (code: string) => void }) {
   const { data, isPending, isError } = useSubmissionHistory(challengeId);
+  const [open, setOpen] = useState<string | null>(null);
   if (isPending) return <Spinner label="Carregando submissões…" />;
   if (isError) return <p className="text-sm text-error">Não foi possível carregar o histórico.</p>;
   if (data.length === 0) return <p className="text-sm text-muted">Nenhuma submissão ainda. Use “Enviar” quando estiver pronta.</p>;
   return (
     <ul className="divide-y divide-line-soft">
       {data.map((s) => (
-        <li key={s.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-          <span className={cn('font-semibold', s.status === 'accepted' ? 'text-success' : 'text-error')}>
-            {SUBMISSION_STATUS_LABELS[s.status]}
-          </span>
-          <span className="font-mono text-xs text-muted">{s.passedTests}/{s.totalTests}</span>
-          <time dateTime={s.createdAt} className="text-xs text-faint">
-            {new Date(s.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
-          </time>
+        <li key={s.id} className="py-2">
+          <button
+            type="button"
+            aria-expanded={open === s.id}
+            onClick={() => setOpen(open === s.id ? null : s.id)}
+            className="flex w-full items-center justify-between gap-3 rounded-lg px-1 py-1 text-left text-sm hover:bg-elevated/50"
+          >
+            <span className={cn('font-semibold', s.status === 'accepted' ? 'text-success' : 'text-error')}>
+              {SUBMISSION_STATUS_LABELS[s.status]}
+            </span>
+            <span className="font-mono text-xs text-muted">{s.passedTests}/{s.totalTests}</span>
+            <time dateTime={s.createdAt} className="text-xs text-faint">
+              {new Date(s.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+            </time>
+            <ChevronDown aria-hidden className={cn('size-4 text-faint transition-transform', open === s.id && 'rotate-180')} />
+          </button>
+          {open === s.id && <SubmissionCode id={s.id} onLoadCode={onLoadCode} />}
         </li>
       ))}
     </ul>
   );
 }
 
-export function ProblemPanel({ challenge, tab, onTabChange }: { challenge: ChallengeDetail; tab: ProblemTab; onTabChange: (t: ProblemTab) => void }) {
+export function ProblemPanel({ challenge, tab, onTabChange, onLoadCode }: {
+  challenge: ChallengeDetail;
+  tab: ProblemTab;
+  onTabChange: (t: ProblemTab) => void;
+  onLoadCode: (code: string) => void;
+}) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="border-b border-line-soft px-5 pb-3 pt-4">
@@ -216,7 +247,7 @@ export function ProblemPanel({ challenge, tab, onTabChange }: { challenge: Chall
         {tab === 'description' && <Description challenge={challenge} />}
         {tab === 'hints' && <Hints challenge={challenge} />}
         {tab === 'solution' && <Solution challenge={challenge} />}
-        {tab === 'submissions' && <Submissions challengeId={challenge.id} />}
+        {tab === 'submissions' && <Submissions challengeId={challenge.id} onLoadCode={onLoadCode} />}
       </div>
     </div>
   );

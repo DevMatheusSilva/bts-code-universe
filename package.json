@@ -19,7 +19,8 @@
     "test": "pnpm build:packages && pnpm -r test",
     "challenges:validate": "pnpm --filter @bts/challenges validate",
     "challenges:build-tests": "pnpm --filter @bts/challenges build-tests",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "judge0:check": "pnpm build:packages && pnpm --filter @bts/api judge0:check"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0"

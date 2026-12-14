@@ -30,7 +30,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<NestE
       inject: [ConfigService],
     })
     .overrideProvider(JUDGE0_OPTIONS)
-    .useValue({ pollIntervalsMs: [20, 50, 100], extraWaitMs: 5_000, ...options.judge0 });
+    .useValue({ pollIntervalsMs: [20, 50, 100], extraWaitMs: 5_000, healthCacheMs: 0, ...options.judge0 });
 
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false });

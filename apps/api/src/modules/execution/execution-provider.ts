@@ -25,6 +25,13 @@ export interface ExecutionProvider {
   /** Linguagens que este provedor está configurado para executar. */
   languages(): Language[];
   execute(job: ExecutionJob): Promise<ExecutionOutcome>;
+  /** Verificação real de disponibilidade (usada pelo /health). */
+  health(): Promise<ProviderHealth>;
+}
+
+export interface ProviderHealth {
+  status: 'up' | 'down' | 'not_configured';
+  detail: string;
 }
 
 export const EXECUTION_PROVIDER = Symbol('EXECUTION_PROVIDER');

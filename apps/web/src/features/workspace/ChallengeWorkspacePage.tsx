@@ -78,7 +78,7 @@ function Workspace({ challenge }: { challenge: ChallengeDetail }) {
 
   return (
     <SplitPane
-      left={<ProblemPanel challenge={challenge} tab={tab} onTabChange={setTab} />}
+      left={<ProblemPanel challenge={challenge} tab={tab} onTabChange={setTab} onLoadCode={draft.update} />}
       right={
         <div className="card flex h-full min-h-0 flex-col overflow-hidden">
           <div className="flex flex-wrap items-center gap-2 border-b border-line-soft px-3 py-2">

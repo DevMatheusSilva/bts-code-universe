@@ -15,6 +15,9 @@ export function ApiStatus() {
     if (data.status !== 'ok') {
       tone = 'bg-error';
       label = 'Banco de dados indisponível';
+    } else if (judge0?.status === 'down') {
+      tone = 'bg-warning';
+      label = 'Ambiente de execução fora do ar';
     } else if (judge0?.status !== 'up') {
       tone = 'bg-warning';
       label = 'Execução de código não configurada';
@@ -25,7 +28,12 @@ export function ApiStatus() {
   }
 
   return (
-    <p className="flex items-center gap-2 text-xs text-muted" role="status" aria-live="polite">
+    <p
+      className="flex items-center gap-2 text-xs text-muted"
+      role="status"
+      aria-live="polite"
+      title={data?.checks.find((c) => c.name === 'judge0')?.detail}
+    >
       <span aria-hidden className={cn('size-2 rounded-full', tone, isPending && 'animate-pulse')} />
       {label}
     </p>

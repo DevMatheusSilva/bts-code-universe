@@ -20,6 +20,16 @@ describe('indicador de status da API', () => {
     expect(await screen.findByText(/execução de código não configurada/i)).toBeInTheDocument();
   });
 
+  it('distingue Judge0 fora do ar de Judge0 não configurado', async () => {
+    server.use(
+      http.get(`${API}/health`, () =>
+        HttpResponse.json({ ...healthOk, checks: [{ name: 'database', status: 'up' }, { name: 'judge0', status: 'down', detail: 'Não foi possível falar com o Judge0.' }] }),
+      ),
+    );
+    renderApp('/');
+    expect(await screen.findByText(/ambiente de execução fora do ar/i)).toBeInTheDocument();
+  });
+
   it('avisa quando o servidor está fora do ar', async () => {
     server.use(http.get(`${API}/health`, () => HttpResponse.error()));
     renderApp('/');

@@ -17,6 +17,7 @@ import type {
 import type { Submission } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { progressView, toLink } from '../challenges/challenge.mapper';
+import { ExecutionGate } from '../execution/execution-gate';
 import { EXECUTION_PROVIDER, limitsFor, type ExecutionProvider } from '../execution/execution-provider';
 import { ProgressService } from '../progress/progress.service';
 import { toPublicResult } from './public-result';
@@ -37,18 +38,19 @@ export class SubmissionsService {
     private readonly prisma: PrismaService,
     private readonly progress: ProgressService,
     @Inject(EXECUTION_PROVIDER) private readonly provider: ExecutionProvider,
+    private readonly gate: ExecutionGate,
   ) {}
 
   /** Run: só os exemplos visíveis. Não conta tentativa nem conclui o desafio (PRD §6.5). */
   async run(userId: string, input: ExecutionInput): Promise<ExecutionResultView> {
-    const { view, challenge } = await this.execute('run', input);
+    const { view, challenge } = await this.execute('run', userId, input);
     await this.progress.markStarted(userId, challenge.id);
     return view;
   }
 
   /** Submit: todos os testes, inclusive os ocultos. Persiste a submissão e atualiza o progresso. */
   async submit(userId: string, input: ExecutionInput): Promise<SubmitResultView> {
-    const { view, challenge } = await this.execute('submit', input);
+    const { view, challenge } = await this.execute('submit', userId, input);
 
     if (view.status === 'internal_error') {
       // Falha nossa (harness/conteúdo), não da aprendiz: não registra tentativa.
@@ -116,7 +118,7 @@ export class SubmissionsService {
     };
   }
 
-  private async execute(mode: Mode, input: ExecutionInput) {
+  private async execute(mode: Mode, userId: string, input: ExecutionInput) {
     const challenge = await this.prisma.challenge.findUnique({
       where: { id: input.challengeId },
       select: {
@@ -153,12 +155,14 @@ export class SubmissionsService {
       tests.map((t) => t.input as Record<string, unknown>),
       challenge.timeLimitSeconds,
     );
-    const outcome = await this.provider.execute({
-      language: input.language,
-      source: program.source,
-      stdin: program.stdin,
-      limits: limitsFor(challenge.timeLimitSeconds),
-    });
+    const outcome = await this.gate.run(userId, () =>
+      this.provider.execute({
+        language: input.language,
+        source: program.source,
+        stdin: program.stdin,
+        limits: limitsFor(challenge.timeLimitSeconds),
+      }),
+    );
     if (outcome.kind === 'provider_error') {
       // Indisponibilidade do provedor: não é falha da aprendiz, nada é registrado (PRD §16).
       throw new ServiceUnavailableException(outcome.message);

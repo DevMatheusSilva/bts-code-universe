@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type { ExecutionOutcome } from '@bts/challenges';
 import type { Language } from '@bts/shared';
 import { AppConfigService } from '../../config/app-config.service';
-import type { ExecutionJob, ExecutionProvider } from './execution-provider';
+import type { ExecutionJob, ExecutionProvider, ProviderHealth } from './execution-provider';
 import { judge0FailureDetail, mapJudge0Submission, type Judge0Submission } from './judge0.mapper';
 
 export interface Judge0Options {
@@ -12,6 +12,10 @@ export interface Judge0Options {
   extraWaitMs: number;
   /** Timeout de cada requisição HTTP ao Judge0. */
   requestTimeoutMs: number;
+  /** Por quanto tempo reaproveitar o resultado da verificação de saúde. */
+  healthCacheMs: number;
+  /** Diagnóstico (judge0:check --record): recebe a resposta final crua de cada submissão. */
+  onResult?: (raw: Judge0Submission) => void;
 }
 
 export const JUDGE0_OPTIONS = Symbol('JUDGE0_OPTIONS');
@@ -20,6 +24,7 @@ const DEFAULT_OPTIONS: Judge0Options = {
   pollIntervalsMs: [300, 400, 600, 800, 1000],
   extraWaitMs: 20_000,
   requestTimeoutMs: 10_000,
+  healthCacheMs: 15_000,
 };
 
 const RESULT_FIELDS = 'status,stdout,stderr,compile_output,message,time,memory,exit_code,exit_signal';
@@ -39,6 +44,7 @@ export class Judge0Provider implements ExecutionProvider {
   readonly name = 'judge0';
   private readonly logger = new Logger(Judge0Provider.name);
   private readonly options: Judge0Options;
+  private healthCache?: { at: number; value: ProviderHealth };
 
   constructor(
     private readonly config: AppConfigService,
@@ -85,6 +91,33 @@ export class Judge0Provider implements ExecutionProvider {
     }
   }
 
+  /**
+   * Saúde real: o Judge0 responde (/about) e a linguagem configurada existe e não está arquivada.
+   * Não executa código (isso é o `pnpm judge0:check`). Resultado em cache por alguns segundos.
+   */
+  async health(): Promise<ProviderHealth> {
+    if (!this.isConfigured()) {
+      return { status: 'not_configured', detail: 'JUDGE0_BASE_URL ausente: execução de código indisponível.' };
+    }
+    const cached = this.healthCache;
+    if (cached && Date.now() - cached.at < this.options.healthCacheMs) return cached.value;
+
+    let value: ProviderHealth;
+    try {
+      const about = await this.request<{ version?: string }>('GET', '/about');
+      const id = this.languageId('python');
+      const lang = await this.request<{ id?: number; name?: string; is_archived?: boolean }>('GET', `/languages/${id}`);
+      value =
+        lang.id === id && !lang.is_archived
+          ? { status: 'up', detail: `Judge0 ${about.version ?? '?'} · ${lang.name ?? `linguagem ${id}`}` }
+          : { status: 'down', detail: `A linguagem ${id} não está disponível neste Judge0.` };
+    } catch (err) {
+      value = { status: 'down', detail: this.describe(err) };
+    }
+    this.healthCache = { at: Date.now(), value };
+    return value;
+  }
+
   private async poll(token: string, job: ExecutionJob): Promise<ExecutionOutcome> {
     const deadline = Date.now() + job.limits.wallTimeSeconds * 1000 + this.options.extraWaitMs;
     const intervals = this.options.pollIntervalsMs;
@@ -96,6 +129,7 @@ export class Judge0Provider implements ExecutionProvider {
       );
       const outcome = mapJudge0Submission(sub, job.limits.memoryKb);
       if (outcome) {
+        this.options.onResult?.(sub);
         if (outcome.kind === 'provider_error') this.logger.warn(`Judge0 ${token}: ${judge0FailureDetail(sub)}`);
         return outcome;
       }

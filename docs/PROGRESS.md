@@ -205,3 +205,71 @@ A suíte completa rodou duas vezes seguidas, sem falhas.
 - Ainda não há limite de execuções simultâneas por processo (só o rate limit por minuto). Fica para a Fase 3.
 - A celebração do JK e as conquistas são da Fase 4. Por enquanto o aceite mostra uma confirmação simples, e
   o Dashboard avisa que as conquistas chegam na Fase 4.
+
+---
+
+## Fase 3 — Execução e avaliação (2026-12-14)
+
+O núcleo desta fase já tinha entrado na Fase 2. Aqui ficaram a robustez, a operação e a verificação real.
+
+### Entregue
+- **Limite de carga** (`ExecutionGate`):
+  - No máximo N execuções simultâneas por processo, com fila limitada (`EXECUTION_MAX_CONCURRENCY` e
+    `EXECUTION_MAX_QUEUE`).
+  - Uma execução por aprendiz de cada vez.
+  - Acima disso, a resposta é 429 com mensagem clara, e nada conta como tentativa.
+  - A vaga é liberada mesmo quando a execução falha.
+- **Saúde real do Judge0** no `/api/health`:
+  - Consulta `/about` e `/languages/:id`, com cache de 15 s.
+  - Distingue `up`, `down` e `not_configured`.
+  - Um Judge0 fora do ar não derruba a API.
+  - A barra lateral distingue "fora do ar" de "não configurado". Executar e Enviar ficam desabilitados com
+    a explicação.
+- **`pnpm judge0:check [--record]`**, que usa o mesmo adaptador da API. Verifica:
+  - se o Judge0 responde e tem a linguagem configurada;
+  - se o stdout volta corretamente;
+  - erro de execução, limite de CPU, limite de memória e rede desligada;
+  - se a referência de cada desafio publicado é aceita;
+  - se o limite por teste do harness (`SIGPROF`) funciona dentro do sandbox.
+- Com `--record`, as respostas cruas são gravadas para `judge0.recorded.spec.ts`. A gravação é recusada se
+  o alvo for o duplo de teste.
+- **Histórico na interface**: na aba Submissões, cada item abre o código enviado e tem o botão
+  "Carregar no editor". O 429 aparece como "Aguarde um instante".
+- **Compose**: `judge0.conf` também montado em `/judge0.conf` no servidor e nos workers, como no compose
+  oficial do Judge0 1.13.1.
+
+### Testes executados
+
+| Pacote | Testes | Resultado |
+|---|---|---|
+| `@bts/shared` | 4 | ✅ |
+| `@bts/challenges` | 40 | ✅ |
+| `@bts/api` | 62: limite de carga (concorrência, fila, 1 por aprendiz, liberação em erro); saúde real e Judge0 fora do ar; clique duplo → 429; **cada desafio publicado**: referência aceita e código inicial reprovado | ✅ |
+| `@bts/web` | 35: histórico com "carregar no editor", 429, Judge0 fora do ar × não configurado | ✅ |
+| E2E Playwright | 2 | ✅ |
+| `judge0:check` contra o duplo de teste | 8/10 | ✅ esperado |
+
+O `judge0:check` contra o duplo de teste reprovou memória e rede, como deveria: o duplo não tem sandbox. Isso
+mostra que a ferramenta detecta um ambiente sem isolamento. **No Judge0 real, as 10 verificações precisam
+passar.**
+
+### Critérios de aceitação da Fase 3 (PRD §18)
+- ✅ Adaptador Judge0, harness, testes ocultos, normalização de status, histórico de submissões, progresso
+  persistido, tratamento de erros e limites de segurança.
+- ✅ Testado com soluções corretas e incorretas em todos os desafios publicados.
+- 🟡 **Na sua máquina:**
+  1. `docker compose --profile judge0 up -d`
+  2. `pnpm judge0:check --record` (todas as verificações devem passar)
+  3. Commitar o arquivo gerado em `__recorded__/`
+
+  Este ambiente não tem Docker.
+
+### Problemas encontrados e corrigidos
+- Nenhum defeito novo de produto apareceu nesta fase. O `judge0:check` passou a recusar `--record` contra o
+  duplo de teste, para evitar gravar respostas sem sandbox como se fossem do Judge0 real.
+
+### Limitações conhecidas
+- O limite de carga vale por processo da API. Com várias réplicas seria preciso um limite distribuído (por
+  exemplo, no Redis). Hoje há só uma instância.
+- O cache de 15 s da saúde faz a interface levar até 15 s para perceber que o Judge0 voltou ou caiu. Durante
+  esse intervalo, uma execução com o Judge0 fora do ar recebe 503 com mensagem clara.

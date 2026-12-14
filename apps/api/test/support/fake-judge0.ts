@@ -15,7 +15,7 @@ import { join } from 'node:path';
 
 const PYTHON_BIN = process.env.PYTHON_BIN ?? 'python3.8';
 
-export type FakeJudge0Mode = 'normal' | 'internal_error' | 'http_503' | 'stuck_in_queue';
+export type FakeJudge0Mode = 'normal' | 'internal_error' | 'http_503' | 'stuck_in_queue' | 'slow';
 
 interface Job {
   status: { id: number; description: string };
@@ -98,10 +98,21 @@ export async function startFakeJudge0(port = 0, mode: FakeJudge0Mode = 'normal')
       jobs.set(token, job);
       if (fake.mode === 'internal_error') {
         Object.assign(job, { status: { id: 13, description: 'Internal Error' }, message: b64('Failed to create control group') });
-      } else if (fake.mode === 'normal') {
-        void runPython(source, stdin, Number(body.wall_time_limit ?? 10)).then((r) => Object.assign(job, r));
+      } else if (fake.mode === 'normal' || fake.mode === 'slow') {
+        const delay = fake.mode === 'slow' ? 800 : 0;
+        void new Promise((r) => setTimeout(r, delay))
+          .then(() => runPython(source, stdin, Number(body.wall_time_limit ?? 10)))
+          .then((r) => Object.assign(job, r));
       }
       return send(201, { token });
+    }
+
+    if (req.method === 'GET' && url.pathname === '/about') return send(200, { version: '1.13.1-duplo-de-teste' });
+    const lang = /^\/languages\/(\d+)$/.exec(url.pathname);
+    if (req.method === 'GET' && lang) {
+      return lang[1] === '71'
+        ? send(200, { id: 71, name: 'Python (3.8.1)', is_archived: false })
+        : send(404, { error: 'Language not found' });
     }
 
     const match = /^\/submissions\/([\w-]+)$/.exec(url.pathname);
