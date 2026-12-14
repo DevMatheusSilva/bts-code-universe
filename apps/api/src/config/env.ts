@@ -16,6 +16,11 @@ export const envSchema = z.object({
   DATABASE_URL: z.string().url({ message: 'DATABASE_URL deve ser uma URL postgresql:// válida' }),
   FRONTEND_URL: z.string().url().default('http://localhost:5173'),
 
+  /** Motor de execução: 'wasi' (Python em WebAssembly dentro da API) ou 'judge0' (legado, sai na Fase F). */
+  EXECUTION_PROVIDER: z.enum(['wasi', 'judge0']).default('wasi'),
+  /** Pasta do runtime Python WASI (python.wasm + lib/). Padrão: a instalada pelo build de @bts/challenges. */
+  PYTHON_WASI_DIR: optionalString,
+
   JUDGE0_BASE_URL: optionalString.pipe(z.string().url().optional()),
   JUDGE0_AUTH_TOKEN: optionalString,
   /** Header usado para autenticar no Judge0 (self-hosted: X-Auth-Token). */

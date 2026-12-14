@@ -79,12 +79,15 @@ export interface HarnessOutput {
   results: RawTestResult[];
 }
 
-/** Extrai o resultado estruturado do stdout. Retorna null se o processo morreu antes de emitir. */
+/**
+ * Extrai o resultado estruturado do stdout. Se o processo foi cortado no meio dos testes, reconstrói o
+ * resultado com os testes já concluídos (linhas de andamento). Retorna null se ele morreu antes dos testes.
+ */
 export function parseHarnessOutput(stdout: string, marker: string): HarnessOutput | null {
   const lines = stdout.split('\n');
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i]!;
-    if (line.startsWith(marker)) {
+    if (line.startsWith(`${marker}{`)) {
       try {
         const parsed = JSON.parse(line.slice(marker.length)) as HarnessOutput;
         if (parsed && parsed.v === 1 && Array.isArray(parsed.results)) return parsed;
@@ -93,5 +96,15 @@ export function parseHarnessOutput(stdout: string, marker: string): HarnessOutpu
       }
     }
   }
-  return null;
+  if (!lines.includes(`${marker}>`)) return null;
+  const results: RawTestResult[] = [];
+  for (const line of lines) {
+    if (!line.startsWith(`${marker}+`)) continue;
+    try {
+      results.push(JSON.parse(line.slice(marker.length + 1)) as RawTestResult);
+    } catch {
+      break; // linha cortada no meio da escrita
+    }
+  }
+  return { v: 1, setup: null, results };
 }

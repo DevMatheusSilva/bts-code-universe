@@ -21,7 +21,8 @@ export interface TestAppOptions {
 
 /** Cria a aplicação real (mesmo bootstrap de produção) ligada ao banco de teste. */
 export async function createTestApp(options: TestAppOptions = {}): Promise<NestExpressApplication> {
-  const env = { JUDGE0_BASE_URL: undefined, YOUTUBE_API_KEY: undefined, ...options.env };
+  // Os testes antigos usam o duplo do Judge0 (ou nenhum motor); os do WASI pedem EXECUTION_PROVIDER: 'wasi'.
+  const env = { EXECUTION_PROVIDER: 'judge0', JUDGE0_BASE_URL: undefined, YOUTUBE_API_KEY: undefined, ...options.env };
   const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(AppConfigService)
     .useFactory({

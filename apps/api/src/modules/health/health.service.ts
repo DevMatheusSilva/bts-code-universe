@@ -21,7 +21,7 @@ export class HealthService {
       ? { name: 'database', status: 'up' }
       : { name: 'database', status: 'down', detail: 'Não foi possível conectar ao PostgreSQL.' };
 
-    // Judge0: verificação real (responde e tem a linguagem configurada). Opcional: não degrada a API.
+    // Execução (WASI ou Judge0, ainda com o nome legado "judge0" até a Fase F). Opcional: não degrada a API.
     const judge0: HealthCheck = { name: 'judge0', ...(await this.execution.health()) };
 
     // YouTube: não consulta o Google aqui (gastaria cota); informa a origem da chave e o uso do dia.

@@ -482,3 +482,97 @@ limite.
   desafios quando o motor estiver definido.
 - Alguns desafios de grafos usam entradas menores que o máximo do enunciado, para caber em 512 KB. A
   restrição publicada continua sendo um limite superior honesto.
+
+## Fase A (desktop) — Protótipo do motor Python em WASM (2026-12-14)
+
+Objetivo: escolher o motor que substitui o Judge0 no app desktop. Os dois candidatos rodaram na mesma versão
+(Python 3.14) e pelo mesmo harness de produção (`buildPythonProgram` + `evaluate`).
+
+### Decisão: CPython 3.14.9 WASI no `node:wasi`
+Montagem que funcionou:
+- `python.wasm` compilado **uma vez** por processo e uma instância nova num `worker_threads` por execução.
+- Argumentos `-I -S -B -X utf8`. Pastas visíveis: só `/lib` (stdlib) e `/app` (temporária da execução).
+- Prazo: `worker.terminate()`, que interrompe o WASM no meio de um laço.
+- Teto de memória: o limite máximo da memória linear é reescrito no binário antes de compilar (256 MB).
+  Estourar vira `MemoryError` legível.
+- Pilha do worker: 16 MB (`resourceLimits.stackSizeMb`). Com os 4 MB padrão, o #25 caía com "Maximum call
+  stack size exceeded" ao liberar uma lista encadeada de ~170 mil nós.
+- Stdlib marcada como só-leitura no disco: o `node:wasi` não tem pasta só-leitura e, sem isso, o código da
+  aprendiz conseguia gravar arquivos na stdlib.
+- Worker com `execArgv: []`. Sem isso, cada worker herdava o loader do `tsx` e custava ~1 s a mais.
+
+| Verificação | Resultado |
+|---|---|
+| Referências dos 100 desafios | 100/100 aceitas (no Python 3.14 nativo também, então 3.8 → 3.14 não quebra conteúdo) |
+| Códigos iniciais | 0/100 aceitos |
+| Teste mais lento × limite | pior caso 23% do limite (#80: 477 ms de 2 s). Nenhum passa de ¼, **não precisa recalibrar** |
+| WASI × nativo (teste mais lento de cada desafio) | mediana 1,6×, p90 2,3×, pior 4,7× (#36) |
+| Um Enviar completo | mediana 392 ms, p90 565 ms, pior 1,2 s (nativo: 187 / 357 / 753 ms) |
+| Custo fixo por execução | ~300 ms (worker + boot do Python + imports do runner); a primeira do processo ~1,5 s |
+| Laço infinito | TLE no prazo, processo da API intacto |
+| Memória (`bytearray(10**9)`, `[0]*10**8`) | `MemoryError` |
+| Recursão 5000 / infinita | funciona / dica de `RecursionError` |
+| Rede, `/etc/passwd`, listar `/`, `subprocess` | todos bloqueados |
+| Escrita na stdlib | bloqueada (`PermissionError`) com a stdlib só-leitura |
+| Tamanho do runtime | `python.wasm` 30 MB + stdlib 13 MB |
+
+### Descartado: Pyodide 314.0.8 (Python 3.14.2)
+- No Node, o Python acessa o processo inteiro pelo módulo `js`. No teste,
+  `js.eval("process.getBuiltinModule('child_process').execSync(...)")` executou um comando no host e listou `/`.
+- `loadPyodide` levou 5,5 s a frio e 4,6 s numa segunda instância. Um interpretador limpo por execução fica
+  lento demais, e reaproveitar um interpretador vaza estado entre execuções.
+
+### Pendências para a Fase B
+- **Prazo por teste**: sem `signal.setitimer` no WASI, um teste lento estoura o prazo do lote inteiro, e todos
+  os testes aparecem como TLE. Antes eram mostrados os que passaram.
+- Aquecer o motor na inicialização da API, para a primeira execução não pagar ~1,5 s.
+- Traduzir "Maximum call stack size exceeded" (recursão em C, que não é pega pelo `RecursionError`) para uma
+  mensagem amigável.
+- O `node:wasi` ainda emite `ExperimentalWarning`.
+- Repetir no Windows: stdlib só-leitura, caminhos das pastas e pilha do worker.
+
+## Fase B (desktop) — `WasiProvider` na API (2026-12-14)
+
+O Python 3.14 em WebAssembly virou o motor padrão de Run/Submit (`EXECUTION_PROVIDER=wasi`). O Judge0
+continua selecionável (`EXECUTION_PROVIDER=judge0`) até a Fase F.
+
+### O que mudou
+- **Runtime**: `packages/challenges/scripts/fetch-python.ts` baixa o CPython 3.14.9 WASI (versão e SHA-256
+  fixos) para `packages/challenges/python-wasi/` (fora do git) e deixa a stdlib só-leitura. Roda dentro do
+  `build` do pacote e é idempotente. Extrai o zip com `node:zlib`, sem dependência nova, e recusa caminhos
+  que saiam da pasta.
+- **Executor** (`packages/challenges/src/wasi.ts` + `python/wasi-worker.mjs`): a montagem da Fase A. A API e o
+  validador usam o mesmo código.
+- **Prazo por teste sem `setitimer`**: o runner emite `marker + ">"` antes e `marker + "+" + resultado`
+  depois de cada teste. O executor acompanha essas linhas e corta no prazo do teste, e o `parseHarnessOutput`
+  reconstrói o resultado parcial. Assim um teste lento vira TLE só nele: os anteriores continuam valendo e os
+  seguintes ficam `not_run`, como no Judge0.
+- **Outros limites**: prazo total (laço no nível do módulo), teto de saída escrita direto no descritor
+  (1 MB) e mensagem amigável para a pilha estourada.
+- **API**: `WasiProvider` atrás do `ExecutionProvider`, escolhido por `EXECUTION_PROVIDER`. Ele aquece o motor
+  na inicialização, para a primeira execução não pagar ~1,5 s. O `/health` mostra `Python 3.14.9 (WebAssembly)`,
+  ainda com o nome legado `judge0`, que muda na Fase F. `PYTHON_WASI_DIR` aponta para outro runtime (Fase D).
+- **Validador e testes do harness** rodam no runtime de produção. O `local-python.ts` foi apagado: validar o
+  conteúdo não exige mais Python instalado. O Python 3.8 só é usado pelo `challenges:build-tests`, para os
+  geradores.
+- `pnpm test` roda os pacotes **em sequência**. Em paralelo, a compilação do `python.wasm` em cada processo de
+  teste deixava a máquina tão carregada que testes da web estouravam o tempo de espera.
+
+### Verificação
+| Verificação | Resultado |
+|---|---|
+| `pnpm test` | shared 23, web 52, challenges 51 (+11), api 194 (+4): tudo verde |
+| `pnpm typecheck` | ✅ |
+| `pnpm challenges:validate --complete` (no WASI) | 100/100 em 131 s |
+| App rodando (`pnpm dev`), Run pela API | referência 3/3 em 0,5 s; laço infinito → TLE no 1º teste, demais `not_run`, em 2,5 s; erro de sintaxe → erro de compilação |
+
+### Limitações
+- **Windows ainda não testado**. Pontos a conferir na Fase D: a stdlib só-leitura (no Windows o atributo
+  impede alterar arquivos, mas não criar arquivos novos em pastas) e o caminho das pastas no `node:wasi`.
+- O prazo por teste é de **relógio**, não de CPU como no `setitimer`. Com a máquina muito carregada, um teste
+  no limite pode virar TLE. A folga atual é grande: o pior caso usa 23% do limite.
+- `pnpm test` ficou mais lento (~4 min), por causa da validação dos 100 desafios no WASI (~2 min).
+- O `node:wasi` é a única barreira, o que basta para a aprendiz rodando o próprio código. Testado: symlink,
+  `..` e hardlink não saem das pastas liberadas. Como root, a execução fica desligada, porque a stdlib
+  só-leitura (permissão de arquivo) não protegeria nada. Se o app passar a executar código de outras pessoas:
+  wasmtime com pastas só-leitura de verdade, num processo separado sem privilégios.

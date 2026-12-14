@@ -35,8 +35,11 @@ docker/               Dockerfiles, nginx e configuração do Judge0
 ## Pré-requisitos
 
 - Node.js ≥ 24 (recomendado 26 LTS) e pnpm ≥ 10 (`corepack enable`)
-- Docker + Docker Compose (banco e Judge0)
-- Python 3.8 — apenas para validar o conteúdo dos desafios (mesmo runtime do Judge0)
+- Docker + Docker Compose (banco)
+- Python 3.8 — apenas para regenerar os testes ocultos (`pnpm challenges:build-tests`)
+
+A execução de código não precisa de nada instalado: o `pnpm build:packages` baixa uma vez o Python 3.14
+compilado para WebAssembly (~45 MB, versão fixa e conferida por SHA-256), que roda dentro da própria API.
 
 ## Começando
 
@@ -47,12 +50,8 @@ pnpm install
 # Banco (Docker)
 docker compose up -d db
 pnpm db:migrate        # aplica as migrations
-pnpm build:packages    # gera o bundle de conteúdo dos desafios (usado pelo seed)
+pnpm build:packages    # bundle de conteúdo dos desafios (usado pelo seed) + Python WASI
 pnpm db:seed           # aprendiz padrão + níveis + desafios (idempotente)
-
-# Execução de código (opcional, mas necessária para Run/Submit) — veja docs/JUDGE0.md
-docker compose --profile judge0 up -d
-# e defina JUDGE0_BASE_URL=http://localhost:2358 no .env
 
 pnpm dev               # API em http://localhost:3000/api · Web em http://localhost:5173
 ```
@@ -69,15 +68,15 @@ pnpm dev               # API em http://localhost:3000/api · Web em http://local
 | `pnpm test` | Todos os testes (inclui integração com PostgreSQL real embarcado e harness em Python 3.8) |
 | `pnpm typecheck` | Checagem de tipos de todo o monorepo |
 | `pnpm build` | Build de produção |
-| `pnpm challenges:validate` | Valida o banco de desafios executando as soluções pelo harness real |
+| `pnpm challenges:validate` | Valida o banco de desafios executando as soluções pelo harness e runtime de produção (Python WASI) |
 | `pnpm judge0:check` | Verifica o Judge0 configurado de verdade (limites, rede, todas as referências). `--record` grava respostas para os testes |
 | `pnpm e2e` | Jornada E2E no navegador (Playwright): sobe banco descartável, API real, web e o **duplo de teste** do Judge0 |
 | `pnpm challenges:build-tests` | Gera os testes ocultos a partir dos geradores (referência × força-bruta) |
 
 ## Variáveis de ambiente
 
-Todas documentadas em [`.env.example`](.env.example). A aplicação sobe sem `JUDGE0_BASE_URL` e sem
-`YOUTUBE_API_KEY`: a execução de código fica indisponível com aviso claro e a busca musical usa o modo alternativo.
+Todas documentadas em [`.env.example`](.env.example). A aplicação sobe sem `YOUTUBE_API_KEY`: a busca musical
+usa o modo alternativo.
 Somente variáveis `VITE_*` chegam ao navegador — nunca coloque segredos nelas.
 
 ## Personalização

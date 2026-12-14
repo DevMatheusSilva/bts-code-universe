@@ -1,6 +1,6 @@
 /**
  * Validação automatizada do banco de desafios (PRD §9.2 e §17 — "Challenge content").
- * Executa as soluções pelo MESMO harness usado em produção, com Python 3.8 local.
+ * Executa as soluções pelo MESMO harness e runtime usados em produção (Python WASI).
  */
 import { LEVELS } from '@bts/shared';
 import { loadChallenge, listChallengeDirs, type LoadedChallenge } from '../../src/content/index.js';
@@ -9,7 +9,7 @@ import { buildPythonProgram } from '../../src/harness.js';
 import { pythonStarterCode } from '../../src/starter.js';
 import { TOPICS, type TopicId } from '../../src/topics.js';
 import { matchesType, parseType } from '../../src/types.js';
-import { runLocalPython } from './local-python.js';
+import { runWasiPython } from '../../src/wasi.js';
 
 export interface ChallengeReport {
   dir: string;
@@ -41,7 +41,7 @@ export function levelRange(slug: string): [number, number] {
 
 export async function runSolution(ch: LoadedChallenge, source: string, cases: Array<{ args: Record<string, unknown>; output: unknown }>): Promise<EvaluationResult> {
   const program = buildPythonProgram(source, ch.spec.signature, cases.map((c) => c.args), ch.spec.timeLimitSeconds);
-  const outcome = await runLocalPython(program, 60_000);
+  const outcome = await runWasiPython(program, { testTimeMs: 60_000, wallTimeMs: 60_000, memoryMb: 256 });
   return evaluate(outcome, program.marker, cases.map((c) => c.output), ch.spec.signature.comparator);
 }
 
@@ -124,7 +124,7 @@ export async function dynamicChecks(ch: LoadedChallenge, report: ChallengeReport
   if (ref.status !== 'accepted') err(`solução de referência falhou — ${describeFailure(ref)}`);
   const maxMs = Math.max(0, ...ref.tests.map((t) => t.timeMs ?? 0));
   report.maxReferenceMs = Math.round(maxMs);
-  // Margem: o Judge0 pode ser mais lento que a máquina local.
+  // Margem: a máquina da aprendiz pode ser mais lenta que a que validou.
   if (maxMs > (ch.spec.timeLimitSeconds * 1000) / 4) {
     err(`referência levou ${Math.round(maxMs)} ms num teste; limite ${ch.spec.timeLimitSeconds}s exige ≤ 1/4 disso`);
   }

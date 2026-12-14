@@ -107,7 +107,10 @@ export function evaluate(
     if (!r) {
       // Sem resultado: o sandbox cortou a execução neste teste, ou ele foi pulado após um timeout.
       const cutHere = outcome.kind !== 'finished' && index === parsed.results.length;
-      return { index, verdict: cutHere ? (outcome.kind === 'time_limit' ? 'time_limit_exceeded' : 'runtime_error') : 'not_run', expected: exp };
+      if (!cutHere) return { index, verdict: 'not_run', expected: exp };
+      if (outcome.kind === 'time_limit') return { index, verdict: 'time_limit_exceeded', expected: exp };
+      const message = outcome.kind === 'crashed' ? tail(outcome.stderr) || outcome.message : 'Memória excedida. Verifique se alguma estrutura está crescendo sem parar.';
+      return { index, verdict: 'runtime_error', message, expected: exp };
     }
     const io = { ...(r.status !== 'internal' && r.stdout ? { stdout: r.stdout } : {}), ...(r.status !== 'internal' && r.stderr ? { stderr: r.stderr } : {}) };
     const timeMs = r.status !== 'internal' ? r.timeMs : undefined;

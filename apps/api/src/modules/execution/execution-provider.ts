@@ -7,6 +7,11 @@ export interface ExecutionJob {
   source: string;
   stdin: string;
   limits: ExecutionLimits;
+  /**
+   * Presente quando o programa é o harness: o provedor que não tem signal.setitimer (WASI) usa as linhas de
+   * andamento do runner para aplicar o prazo por teste e aproveitar os testes que já terminaram.
+   */
+  harness?: { marker: string; testTimeSeconds: number };
 }
 
 export interface ExecutionLimits {
@@ -16,8 +21,9 @@ export interface ExecutionLimits {
 }
 
 /**
- * Contrato com o ambiente isolado de execução. O código da aprendiz NUNCA roda no processo da API.
- * Implementação real: Judge0Provider. Outros provedores podem ser plugados aqui no futuro.
+ * Contrato com o ambiente isolado de execução. O código da aprendiz nunca roda solto no processo da API:
+ * só dentro de um sandbox (o WebAssembly num worker thread, ou o Judge0).
+ * Implementações: WasiProvider (padrão, Python em WebAssembly) e Judge0Provider (legado, sai na Fase F).
  */
 export interface ExecutionProvider {
   readonly name: string;

@@ -19,7 +19,8 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && tsx scripts/bundle.ts",
+    "build": "tsc -p tsconfig.build.json && tsx scripts/bundle.ts && tsx scripts/fetch-python.ts",
+    "fetch-python": "tsx scripts/fetch-python.ts",
     "bundle": "tsx scripts/bundle.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "tsc -p tsconfig.json --noEmit",

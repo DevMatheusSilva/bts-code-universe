@@ -11,6 +11,7 @@ describe('validateEnv', () => {
     expect(env.JUDGE0_BASE_URL).toBeUndefined();
     expect(env.YOUTUBE_API_KEY).toBeUndefined();
     expect(env.JUDGE0_PYTHON_LANGUAGE_ID).toBe(71);
+    expect(env.EXECUTION_PROVIDER).toBe('wasi');
   });
 
   it('trata strings vazias como ausentes', () => {

@@ -7,7 +7,7 @@ Documento vivo. Especificação oficial: [`PRD.md`](./PRD.md). Relatórios por f
 | Tema | Decisão | Motivo |
 |---|---|---|
 | Execução | **Judge0 CE 1.13.1 via Docker** (profile `judge0`), adaptador atrás de interface | Decisão da usuária; sandbox real |
-| Runtime Python | **3.8** (language_id 71) — validador usa o mesmo | É o Python do Judge0 CE 1.13.x |
+| Runtime Python | **3.14.9 (WASI)** — validador, testes e API usam o mesmo runtime, baixado pelo build com versão e SHA-256 fixos | Motor WASI (Fase B, 2026-12-14). Antes: 3.8, o Python do Judge0 CE 1.13.x |
 | Comparação | No backend (TS); Judge0 recebe só argumentos | Saídas ocultas nunca saem do servidor |
 | Idioma | Interface e conteúdo em pt-BR (títulos traduzidos) | PRD §1 + decisão da usuária |
 | Visual JK | Ilustração SVG original estilizada; substituível por asset fornecido | Decisão da usuária; direitos de imagem |
@@ -16,7 +16,8 @@ Documento vivo. Especificação oficial: [`PRD.md`](./PRD.md). Relatórios por f
 | Usuária | Única, ID fixo no seed; `CurrentUserService` é o ponto de troca para auth | PRD §13 (sem auth elaborada) |
 | Rascunhos | Persistidos no backend (`CodeDraft`) + cache local | PRD §16 |
 | Conteúdo | Arquivos versionados (`challenge.ts` + `.py` + `tests.json`) → seed no banco | Revisável, validável, reprodutível |
-| Motor de execução | **Reavaliar por último** (antes da Fase 7). Opção líder: provedor próprio com CPython-WASI via `wasmtime` atrás do `ExecutionProvider` (protótipo de 1–2 h antes de decidir) | Docker/Judge0 é pesado para um presente de uma pessoa; decisão da usuária em 2026-12-14 |
+| Motor de execução | **CPython 3.14 WASI** ([cpython-wasi-build](https://github.com/brettcannon/cpython-wasi-build)) rodando no `node:wasi` nativo, um worker por execução, atrás do `ExecutionProvider`. Substitui o Judge0. Protótipo e números em PROGRESS.md, "Fase A" | Docker/Judge0 é pesado para um app desktop de uma pessoa. Pyodide foi descartado: o Python executa comandos no host pelo módulo `js` e cada instância leva ~5 s para subir. Decisão da usuária em 2026-12-14 |
+| Distribuição | **App desktop Tauri 2 para Windows 11**, com a API como sidecar e **SQLite** no lugar do PostgreSQL. Judge0 e Docker saem depois que o motor WASI estiver validado | Decisão da usuária em 2026-12-14 |
 | Chave do YouTube | Configurável pela interface (salva no banco, validada com o Google antes, nunca devolvida) ou pelo `.env`; a da interface tem prioridade | Pedido da usuária; PRD §10.3 (chave só no backend) |
 | Limite do YouTube | 80 pesquisas/dia (`YOUTUBE_DAILY_SEARCH_LIMIT`), contadas no banco por dia da cota (horário do Pacífico), reservadas antes da chamada; cache não conta | Pedido da usuária: nunca chegar perto da cota (80 × 100 = 8.000 de 10.000 unidades) |
 | Conquistas | Catálogo em código (`achievement-catalog.ts`) → seed no banco; critérios em JSON validados por zod e reavaliados retroativamente; uma conquista liberada nunca é retirada | PRD §11 (configurável) + §11.1 |

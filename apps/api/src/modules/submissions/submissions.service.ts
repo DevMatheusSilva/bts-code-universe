@@ -149,7 +149,7 @@ export class SubmissionsService {
     }
     if (!this.provider.isConfigured() || !this.provider.languages().includes(input.language)) {
       throw new ServiceUnavailableException(
-        'A execução de código não está disponível: o ambiente isolado (Judge0) não está configurado neste servidor. Seu código continua salvo.',
+        'A execução de código não está disponível: o ambiente isolado não está configurado neste servidor. Seu código continua salvo.',
       );
     }
 
@@ -167,6 +167,7 @@ export class SubmissionsService {
         source: program.source,
         stdin: program.stdin,
         limits: limitsFor(challenge.timeLimitSeconds),
+        harness: { marker: program.marker, testTimeSeconds: challenge.timeLimitSeconds },
       }),
     );
     if (outcome.kind === 'provider_error') {

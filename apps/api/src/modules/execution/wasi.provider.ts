@@ -1,0 +1,75 @@
+import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
+import { runWasiPython, WASI_PYTHON_DIR, wasiPythonVersion, type ExecutionOutcome } from '@bts/challenges';
+import type { Language } from '@bts/shared';
+import { AppConfigService } from '../../config/app-config.service';
+import { limitsFor, type ExecutionJob, type ExecutionProvider, type ProviderHealth } from './execution-provider';
+
+// Como root a stdlib só-leitura (permissão de arquivo) não protege nada. No Windows getuid não existe.
+const RUNNING_AS_ROOT = process.getuid?.() === 0;
+const ROOT_REFUSAL = 'A execução de código está desligada porque a API está rodando como root: rode com um usuário comum.';
+
+/**
+ * Python 3.14 compilado para WebAssembly, rodando num worker thread da própria API (sem Docker).
+ * Isolamento e limites: packages/challenges/src/wasi.ts.
+ */
+@Injectable()
+export class WasiProvider implements ExecutionProvider, OnApplicationBootstrap, OnModuleDestroy {
+  readonly name = 'wasi';
+  private readonly logger = new Logger(WasiProvider.name);
+  private readonly dir: string;
+  /** Primeira execução do processo: compila o módulo (~1,5 s). Resolve com a falha, ou null se deu certo. */
+  private warmUp?: Promise<string | null>;
+
+  constructor(private readonly config: AppConfigService) {
+    this.dir = config.get('PYTHON_WASI_DIR') ?? WASI_PYTHON_DIR;
+  }
+
+  isConfigured(): boolean {
+    return wasiPythonVersion(this.dir) !== null;
+  }
+
+  languages(): Language[] {
+    return this.isConfigured() ? ['python'] : [];
+  }
+
+  onApplicationBootstrap(): void {
+    if (this.config.get('EXECUTION_PROVIDER') !== 'wasi' || !this.isConfigured() || RUNNING_AS_ROOT) return;
+    const limits = limitsFor(1);
+    this.warmUp = runWasiPython({ source: 'pass\n', stdin: '', marker: '' }, { testTimeMs: 30_000, wallTimeMs: 30_000, memoryMb: limits.memoryKb / 1024 }, this.dir)
+      .then((o) => (o.kind === 'finished' ? null : `O Python (WebAssembly) não iniciou: ${o.kind === 'provider_error' ? o.message : o.kind}`))
+      .catch((err: Error) => `O Python (WebAssembly) não iniciou: ${err.message}`);
+    void this.warmUp.then((failure) => failure && this.logger.error(failure));
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.warmUp;
+  }
+
+  async execute(job: ExecutionJob): Promise<ExecutionOutcome> {
+    if (!this.isConfigured()) {
+      return { kind: 'provider_error', message: 'O Python (WebAssembly) não está instalado neste computador.' };
+    }
+    if (RUNNING_AS_ROOT) return { kind: 'provider_error', message: ROOT_REFUSAL };
+    const outcome = await runWasiPython(
+      { source: job.source, stdin: job.stdin, marker: job.harness?.marker ?? '' },
+      {
+        testTimeMs: (job.harness?.testTimeSeconds ?? job.limits.wallTimeSeconds) * 1000,
+        wallTimeMs: job.limits.wallTimeSeconds * 1000,
+        memoryMb: job.limits.memoryKb / 1024,
+      },
+      this.dir,
+    );
+    if (outcome.kind === 'provider_error') this.logger.warn(outcome.message);
+    return outcome;
+  }
+
+  async health(): Promise<ProviderHealth> {
+    const version = wasiPythonVersion(this.dir);
+    if (!version) {
+      return { status: 'not_configured', detail: 'O Python (WebAssembly) não está instalado: rode `pnpm build:packages`.' };
+    }
+    if (RUNNING_AS_ROOT) return { status: 'down', detail: ROOT_REFUSAL };
+    const failure = await this.warmUp;
+    return failure ? { status: 'down', detail: failure } : { status: 'up', detail: `Python ${version} (WebAssembly)` };
+  }
+}

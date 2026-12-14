@@ -58,6 +58,7 @@ async function main() {
         ...env,
         API_PORT: String(API_PORT),
         FRONTEND_URL: `http://localhost:${WEB_PORT}`,
+        EXECUTION_PROVIDER: 'judge0',
         JUDGE0_BASE_URL: judge0.url,
         YOUTUBE_API_KEY: '',
         YOUTUBE_API_BASE_URL: youtube.apiBaseUrl,

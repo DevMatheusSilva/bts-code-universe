@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { evaluate } from './evaluate.js';
+import { buildPythonProgram } from './harness.js';
+import type { Signature } from './schema.js';
+import { capWasmMemory, runWasiPython, wasiPythonVersion, type WasiLimits } from './wasi.js';
+
+const sig: Signature = { functionName: 'solve', params: [{ name: 'n', type: 'int' }], returnType: 'int', comparator: 'exact' };
+const LIMITS: WasiLimits = { testTimeMs: 2_000, wallTimeMs: 10_000, memoryMb: 256 };
+
+async function solve(body: string, limits: Partial<WasiLimits> = {}) {
+  const source = `def solve(n):\n${body.split('\n').map((l) => `    ${l}`).join('\n')}\n`;
+  const program = buildPythonProgram(source, sig, [{ n: 1 }], 2);
+  const outcome = await runWasiPython(program, { ...LIMITS, ...limits });
+  const result = evaluate(outcome, program.marker, [2], 'exact');
+  return { outcome, result, message: result.setupError?.message ?? result.tests[0]!.message ?? '' };
+}
+
+describe('runtime Python WASI', () => {
+  it('está instalado pelo build (scripts/fetch-python.ts)', () => {
+    expect(wasiPythonVersion()).toMatch(/^3\.14\./);
+  });
+
+  it('roda o Python 3.14 com a stdlib', async () => {
+    const { result } = await solve('import sys, heapq, collections, functools\nreturn n + sys.version_info.minor - 13');
+    expect(result.status).toBe('accepted');
+  });
+});
+
+describe('isolamento do sandbox', () => {
+  it('sem rede', async () => {
+    const { result } = await solve('import socket\nsocket.create_connection(("1.1.1.1", 80), timeout=1)\nreturn 2');
+    expect(result.status).toBe('runtime_error');
+  });
+
+  it('não enxerga os arquivos do computador', async () => {
+    const { message } = await solve('import os\nreturn len(os.listdir("/"))');
+    expect(message).toContain('FileNotFoundError');
+    expect((await solve('open("/etc/hosts").read()\nreturn 2')).message).toContain('FileNotFoundError');
+  });
+
+  it('não escapa das pastas por symlink nem por ".."', async () => {
+    expect((await solve('import os\nos.symlink("/", "/app/r")\nreturn len(os.listdir("/app/r"))')).message).toContain('PermissionError');
+    expect((await solve('import os\nos.symlink("../../../../etc", "/app/e")\nreturn len(open("/app/e/hosts").read())')).message).toContain('PermissionError');
+    expect((await solve('import os\nreturn len(os.listdir("/app/../.."))')).message).toContain('PermissionError');
+  });
+
+  it('não altera a stdlib', async () => {
+    const { message } = await solve('open("/lib/python3.14/os.py", "a").write("x")\nreturn 2');
+    expect(message).toContain('PermissionError');
+  });
+
+  it('não cria processos', async () => {
+    const { message } = await solve('import subprocess\nsubprocess.run(["ls"])\nreturn 2');
+    expect(message).toMatch(/does not support processes/);
+  });
+
+  it('memória acima do teto vira MemoryError', async () => {
+    const { message } = await solve('x = bytearray(10**9)\nreturn 2', { memoryMb: 64 });
+    expect(message).toContain('MemoryError');
+  });
+
+  it('laço infinito no nível do módulo estoura o prazo total', async () => {
+    const program = buildPythonProgram('while True:\n    pass\n', sig, [{ n: 1 }], 2);
+    const outcome = await runWasiPython(program, { ...LIMITS, wallTimeMs: 500 });
+    expect(outcome.kind).toBe('time_limit');
+  });
+
+  it('saída gigante escrita direto no descritor é interrompida', async () => {
+    const { outcome } = await solve('import os\nwhile True:\n    os.write(1, b"x" * 65536)', { maxOutputBytes: 200_000 });
+    expect(outcome).toMatchObject({ kind: 'crashed', message: expect.stringMatching(/saída ficou grande demais/) });
+  });
+});
+
+describe('capWasmMemory', () => {
+  it('impõe o teto na memória sem máximo', () => {
+    // Módulo mínimo: (memory 1) exportada.
+    const wasm = Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 5, 3, 1, 0, 1, 7, 7, 1, 3, 0x6d, 0x65, 0x6d, 2, 0]);
+    const capped = new WebAssembly.Instance(new WebAssembly.Module(capWasmMemory(wasm, 2))).exports.mem as WebAssembly.Memory;
+    expect(capped.grow(1)).toBe(1);
+    expect(() => capped.grow(1)).toThrow();
+  });
+});

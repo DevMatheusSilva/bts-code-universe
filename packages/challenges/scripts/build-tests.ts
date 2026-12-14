@@ -12,8 +12,10 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listChallengeDirs, loadChallenge, type LoadedChallenge } from '../src/content/index.js';
-import { PYTHON_BIN } from './lib/local-python.js';
 import { runSolution } from './lib/validate-lib.js';
+
+/** Python local que roda os geradores (conteúdo confiável). Os tests.json versionados foram gerados com o 3.8. */
+const PYTHON_BIN = process.env.PYTHON_BIN ?? 'python3.8';
 
 interface GenCase { args: Record<string, unknown>; note?: string; skip_brute?: boolean }
 
