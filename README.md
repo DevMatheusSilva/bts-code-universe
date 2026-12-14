@@ -74,3 +74,6 @@ Somente variáveis `VITE_*` chegam ao navegador — nunca coloque segredos nelas
 - **Conquistas**: edite `apps/api/src/modules/achievements/achievement-catalog.ts` e rode `pnpm db:seed`.
   Os critérios são validados e reavaliados para o histórico existente.
 - **Mensagens de comemoração**: `apps/web/src/features/celebration/messages.ts`.
+- **Chave do YouTube**: em **Perfil → Integrações** (validada com o Google e guardada só no servidor) ou
+  `YOUTUBE_API_KEY` no `.env`. A busca para em `YOUTUBE_DAILY_SEARCH_LIMIT` pesquisas por dia (padrão 80),
+  para nunca gastar a cota gratuita.

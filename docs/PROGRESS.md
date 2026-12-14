@@ -327,3 +327,83 @@ passar.**
   não foram escritos (Fase 6).
 - No Chromium headless deste ambiente os emojis aparecem como "▯" por falta de fonte de emoji. Em
   navegadores normais eles aparecem.
+
+## Fase 5 — Sala de Música (2026-12-14)
+
+### Entregue
+- **Busca na YouTube Data API v3**, sempre pelo backend (PRD §10.3):
+  - Usa `search.list` com `type=video`, `videoEmbeddable=true` e `maxResults=10`. A busca é focada em BTS:
+    "spring day" vira "BTS spring day", sem duplicar quando o termo já está lá.
+  - A consulta é validada (2 a 100 caracteres, sem caracteres de controle).
+  - Os títulos vêm decodificados (`&#39;` → `'`). Só entram miniaturas dos hosts do YouTube; as demais
+    são trocadas pela miniatura padrão do vídeo.
+  - Itens que não são vídeo são descartados. Nada é inventado: só aparece o que o YouTube respondeu.
+  - Cache em memória por 12 h por consulta: repetir uma busca não gasta cota. Buscas idênticas
+    simultâneas (clique duplo) viram uma só chamada.
+  - O navegador busca só quando a pessoa envia (Enter ou botão), nunca a cada tecla, sem novas tentativas
+    automáticas e com cache próprio.
+- **Limite diário de pesquisas** (pedido da usuária):
+  - `YOUTUBE_DAILY_SEARCH_LIMIT`, padrão 80. Cada pesquisa gasta 100 das 10.000 unidades gratuitas, então
+    80 pesquisas usam no máximo 8.000.
+  - A vaga é reservada no banco **antes** de chamar o YouTube, com um `INSERT … ON CONFLICT … WHERE count
+    < limite` atômico. Assim o limite vale depois de reinícios e com pesquisas simultâneas (há teste).
+  - O dia é o da cota do Google: meia-noite no horário do Pacífico, que cai às 05:00 em Brasília (04:00
+    no horário de verão dos EUA).
+  - Ao atingir o limite, a API responde 429 com o código `youtube_daily_limit` e o horário em que a busca
+    volta. A interface desabilita a busca, mostra "N de 80 pesquisas usadas hoje" e oferece abrir a busca
+    no YouTube.
+  - Buscas do cache, links colados, favoritos e histórico continuam funcionando.
+  - Também há um limitador por minuto: 15 buscas/min por IP.
+- **Chave configurável pela interface** (pedido da usuária), em Perfil → Integrações:
+  - O campo é do tipo senha, com opção de mostrar.
+  - Ao salvar, o servidor confere o formato, **valida a chave com o Google** e só então guarda no banco. A
+    validação usa `i18nLanguages.list`, que custa 1 unidade e não conta no limite.
+  - A chave **nunca volta para o navegador**: a interface recebe só se ela existe, a origem e os 4 últimos
+    caracteres. Ela também não aparece em logs, porque a URL com a chave nunca é registrada.
+  - A chave da interface tem prioridade sobre `YOUTUBE_API_KEY` do `.env`. Remover a chave volta a usar a
+    do `.env`, se houver.
+  - Erros do Google viram mensagens claras: chave inválida, API não ativada no projeto, restrição de
+    site/IP, cota esgotada e YouTube fora do ar.
+- **Player oficial** (IFrame Player API, no domínio `youtube-nocookie.com`):
+  - Tem botões próprios de tocar/pausar e é responsivo.
+  - Os erros 2, 5, 100, 101, 150 e 153 viram mensagens com o link "Abrir no YouTube".
+  - Se o script do player não carregar (rede ou bloqueador), a interface avisa.
+  - Nada é baixado nem redistribuído.
+- **Sem chave** (modo alternativo do PRD):
+  - A busca abre o YouTube numa nova aba.
+  - **Tocar um link** resolve o link via oEmbed (sem chave e sem cota) e toca no player. Funciona com watch,
+    youtu.be, shorts, embed e live.
+- **Favoritas e Tocadas recentemente** ficam no servidor. Uma música entra no histórico quando começa a
+  tocar de fato, uma vez por vídeo; a lista não repete vídeos e o servidor guarda as últimas 200.
+- **Visual**: destaque com fundo roxo inspirado em capa de álbum ("Tocando agora", ou "Continue de onde
+  parou" com a última música), playlists sugeridas e cards de resultado.
+  - As playlists sugeridas são **buscas temáticas**, não listas de IDs escritas à mão.
+
+### Testes executados
+
+| Pacote | Testes | Resultado |
+|---|---|---|
+| `@bts/shared` | 23 (+19): leitura de links do YouTube (aceitos e recusados, inclusive domínios falsos), foco em BTS | ✅ |
+| `@bts/challenges` | 40 | ✅ |
+| `@bts/api` | 93 (+21): cálculo do dia da cota e do horário de verão, mapeamento de erros do Google, entidades HTML, miniaturas; integração com o **duplo de teste da YouTube Data API** (configurar, validar e remover a chave; a chave nunca aparece nas respostas; cache; **limite diário sequencial e simultâneo**; o dia anterior não conta; cota esgotada; YouTube fora do ar; limitador por minuto; oEmbed; favoritos; histórico) | ✅ |
+| `@bts/web` | 52 (+11): sem chave (abre o YouTube, link toca e entra no histórico uma vez, erros do player), com chave (busca só ao enviar, cache, uso do dia, favoritar, limite atingido), Perfil (salvar, erro, remover, a chave nunca aparece na tela) | ✅ |
+| E2E Playwright | 4 (+2): configurar a chave pela interface (recusada e depois aceita), buscar, favoritar e recarregar; Sala de Música no celular sem rolagem horizontal | ✅ |
+
+O bundle de produção da web não contém chave nem chamadas à Data API, só o carregador oficial do player.
+
+### Problemas encontrados e corrigidos
+- **O limitador por minuto "lembrava" acessos depois de ser zerado nos testes.** O serviço guarda os
+  acessos em dois mapas. Criei o helper `resetThrottler`, só para testes.
+- O pacote `shared` não carrega tipos de DOM nem de Node, então declarei só o subconjunto de `URL` que ele
+  usa.
+
+### Limitações
+- **Nenhuma busca real foi feita**, porque não há chave neste ambiente. O formato das respostas e dos erros
+  segue a documentação do Google e está coberto pelo duplo de teste. Com a sua chave: Perfil →
+  Integrações → salvar → buscar uma música.
+- A chave fica guardada **sem criptografia** no banco. Ela nunca sai pela API, mas quem tem acesso ao
+  banco consegue lê-la. Como a aplicação ainda não tem login, qualquer pessoa que acesse a URL pode trocar
+  ou remover a chave, mas não lê-la. A proteção de acesso entra na etapa de deploy.
+- O cache de buscas fica na memória e é perdido ao reiniciar. Isso não afeta o limite, que fica no banco.
+- O limite conta tentativas: uma pesquisa que falha no Google também conta, porque o Google também cobra
+  a cota nesse caso.

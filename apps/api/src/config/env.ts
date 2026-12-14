@@ -28,7 +28,16 @@ export const envSchema = z.object({
   /** Execuções aguardando vaga; acima disso a API responde 429. */
   EXECUTION_MAX_QUEUE: z.coerce.number().int().min(0).max(500).default(20),
 
+  /** Chave da YouTube Data API v3. Opcional: também pode ser configurada pela interface (Perfil). */
   YOUTUBE_API_KEY: optionalString,
+  /**
+   * Máximo de pesquisas na YouTube Data API por dia da cota (cada uma gasta 100 das 10.000 unidades
+   * gratuitas). Ao atingir, novas pesquisas são bloqueadas até a cota zerar. Respostas do cache não contam.
+   */
+  YOUTUBE_DAILY_SEARCH_LIMIT: z.coerce.number().int().min(0).max(100).default(80),
+  /** Endereços da API do YouTube. Só mude para usar um proxy ou nos testes E2E. */
+  YOUTUBE_API_BASE_URL: z.string().url().default('https://www.googleapis.com/youtube/v3'),
+  YOUTUBE_OEMBED_URL: z.string().url().default('https://www.youtube.com/oembed'),
 
   /** Fuso usado para "dias seguidos" de estudo. */
   APP_TIMEZONE: z

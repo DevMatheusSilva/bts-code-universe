@@ -9,6 +9,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly details: string[] = [],
     readonly isNetworkError = false,
+    /** Código estável enviado pela API (ex.: 'youtube_daily_limit'). */
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -31,7 +33,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 
   if (!res.ok) {
     const err = body as Partial<ApiErrorBody> | undefined;
-    throw new ApiError(err?.message ?? `Erro ${res.status}`, res.status, err?.details ?? []);
+    throw new ApiError(err?.message ?? `Erro ${res.status}`, res.status, err?.details ?? [], false, err?.code);
   }
   return body as T;
 }

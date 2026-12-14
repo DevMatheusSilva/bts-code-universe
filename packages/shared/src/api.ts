@@ -21,6 +21,8 @@ export interface ApiErrorBody {
   error: string;
   message: string;
   details?: string[];
+  /** Código estável para a interface reagir (ex.: 'youtube_daily_limit'). */
+  code?: string;
   path: string;
   timestamp: string;
 }

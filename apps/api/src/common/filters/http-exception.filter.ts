@@ -25,6 +25,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
     let message = 'Algo deu errado do nosso lado. Tente novamente em instantes.';
     let details: string[] | undefined;
+    let code: string | undefined;
 
     if (exception instanceof HttpException) {
       statusCode = exception.getStatus();
@@ -39,6 +40,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
         } else if (typeof raw === 'string') {
           message = raw;
         }
+        const rawCode = (body as { code?: unknown }).code;
+        if (typeof rawCode === 'string') code = rawCode;
       }
     } else {
       this.logger.error(
@@ -52,6 +55,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       error: HttpStatus[statusCode] ?? 'ERROR',
       message,
       ...(details ? { details } : {}),
+      ...(code ? { code } : {}),
       path: req.originalUrl,
       timestamp: new Date().toISOString(),
     };

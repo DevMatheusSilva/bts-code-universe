@@ -5,6 +5,7 @@ import { UserModule } from './common/user/user.module';
 import { AppConfigModule } from './config/config.module';
 import { AchievementsModule } from './modules/achievements/achievements.module';
 import { ChallengesModule } from './modules/challenges/challenges.module';
+import { MusicModule } from './modules/music/music.module';
 import { DraftsModule } from './modules/drafts/drafts.module';
 import { HealthModule } from './modules/health/health.module';
 import { ProgressModule } from './modules/progress/progress.module';
@@ -24,6 +25,7 @@ import { PrismaModule } from './prisma/prisma.module';
     DraftsModule,
     SubmissionsModule,
     AchievementsModule,
+    MusicModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

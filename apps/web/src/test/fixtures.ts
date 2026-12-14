@@ -1,6 +1,8 @@
 /** Dados de exemplo no formato exato da API (tipos de @bts/shared). Usados só nos testes. */
 import type {
   AchievementView,
+  MusicSearchResult,
+  YoutubeSettingsView,
   ChallengeDetail,
   ChallengeSummary,
   ExecutionResultView,
@@ -157,3 +159,18 @@ export const achievements: AchievementView[] = [
   { slug: 'army-beginner', name: 'ARMY Iniciante', description: 'Conclua 5 desafios.', icon: 'sparkles', unlocked: false, unlockedAt: null, progress: { current: 1, target: 5 } },
   { slug: 'debugging-queen', name: 'Debugging Queen', description: 'Seja aprovada num desafio em que você já tinha sido reprovada.', icon: 'bug', unlocked: true, unlockedAt: '2026-12-13T11:00:00.000Z', progress: { current: 1, target: 1 } },
 ];
+
+export const usage = { used: 2, limit: 80, remaining: 78, resetsAt: '2026-12-15T08:00:00.000Z' };
+export const youtubeOff: YoutubeSettingsView = { configured: false, source: null, keyHint: null, usage: { ...usage, used: 0, remaining: 80 } };
+export const youtubeOn: YoutubeSettingsView = { configured: true, source: 'app', keyHint: '••••abcd', usage };
+
+export const searchResult: MusicSearchResult = {
+  query: 'spring day',
+  effectiveQuery: 'BTS spring day',
+  cached: false,
+  usage: { ...usage, used: 3, remaining: 77 },
+  results: [
+    { videoId: 'aaaaaaaaaa1', title: 'Spring Day MV', channelTitle: 'HYBE LABELS', thumbnailUrl: 'https://i.ytimg.com/vi/aaaaaaaaaa1/mqdefault.jpg' },
+    { videoId: 'bbbbbbbbbb2', title: 'Spring Day ao vivo', channelTitle: 'BANGTANTV', thumbnailUrl: 'https://i.ytimg.com/vi/bbbbbbbbbb2/mqdefault.jpg' },
+  ],
+};

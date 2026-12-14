@@ -228,9 +228,27 @@ model MusicHistory {
   userId         String   @db.Uuid
   youtubeVideoId String
   title          String
+  channelTitle   String   @default("")
+  thumbnailUrl   String   @default("")
   playedAt       DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, playedAt])
+}
+
+/// Configurações da aplicação editáveis pela interface (ex.: chave da YouTube Data API).
+/// Valores secretos nunca são devolvidos pela API.
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+/// Pesquisas feitas na YouTube Data API por dia da cota (fuso America/Los_Angeles, quando o Google zera
+/// a cota). Respostas do cache não contam. Usado pelo limite diário (YOUTUBE_DAILY_SEARCH_LIMIT).
+model YoutubeSearchUsage {
+  day       String   @id
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
 }

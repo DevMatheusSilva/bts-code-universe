@@ -17,6 +17,8 @@ Documento vivo. Especificação oficial: [`PRD.md`](./PRD.md). Relatórios por f
 | Rascunhos | Persistidos no backend (`CodeDraft`) + cache local | PRD §16 |
 | Conteúdo | Arquivos versionados (`challenge.ts` + `.py` + `tests.json`) → seed no banco | Revisável, validável, reprodutível |
 | Motor de execução | **Reavaliar por último** (antes da Fase 7). Opção líder: provedor próprio com CPython-WASI via `wasmtime` atrás do `ExecutionProvider` (protótipo de 1–2 h antes de decidir) | Docker/Judge0 é pesado para um presente de uma pessoa; decisão da usuária em 2026-12-14 |
+| Chave do YouTube | Configurável pela interface (salva no banco, validada com o Google antes, nunca devolvida) ou pelo `.env`; a da interface tem prioridade | Pedido da usuária; PRD §10.3 (chave só no backend) |
+| Limite do YouTube | 80 pesquisas/dia (`YOUTUBE_DAILY_SEARCH_LIMIT`), contadas no banco por dia da cota (horário do Pacífico), reservadas antes da chamada; cache não conta | Pedido da usuária: nunca chegar perto da cota (80 × 100 = 8.000 de 10.000 unidades) |
 | Conquistas | Catálogo em código (`achievement-catalog.ts`) → seed no banco; critérios em JSON validados por zod e reavaliados retroativamente; uma conquista liberada nunca é retirada | PRD §11 (configurável) + §11.1 |
 
 ## Fases
@@ -59,9 +61,12 @@ Celebração do JK (primeira vez; feedback menor nas seguintes), mensagens por m
 configuráveis (tabela do PRD §11), animações com `prefers-reduced-motion`, ilustração SVG original.
 Pendente da usuária: trocar a arte placeholder (`apps/web/src/assets/celebration/`) quando tiver uma melhor.
 
-### ⬜ Fase 5 — Sala de Música
+### ✅ Fase 5 — Sala de Música
 Busca YouTube Data API v3 no backend (validação, cache, quota, rate limit), fallback por link,
 IFrame Player API, favoritos e histórico persistidos, estados de carregamento/erro/vazio.
+Extras pedidos pela usuária: **limite diário de pesquisas** (padrão 80, bloqueio até a cota zerar) e
+**chave configurável pela interface** (Perfil → Integrações).
+Pendente da usuária: criar a chave e validar uma busca real (não há chave neste ambiente).
 
 ### 🟡 Fase 6 — Banco de 100 desafios (frente própria, contínua)
 Lotes de ~10, validador verde a cada lote. Progresso: **3/100**.
@@ -98,4 +103,6 @@ persistência, fallbacks, README/deploy, relatório final, `challenges:validate 
 2. **Docker não validado no sandbox de desenvolvimento** (não há Docker aqui): Dockerfiles e Compose
    precisam ser testados na máquina da usuária.
 3. **Volume de autoria** dos 97 desafios restantes, com qualidade e sem repetição de mecânica.
-4. **Tamanho dos testes**: cada submissão envia todas as entradas ocultas; limite de 512 KB por desafio.
+4. **YouTube real não validado aqui** (sem chave neste ambiente): formato de resposta e de erro seguem a
+   documentação do Google e estão cobertos pelo duplo de teste; falta uma busca real com a chave da usuária.
+5. **Tamanho dos testes**: cada submissão envia todas as entradas ocultas; limite de 512 KB por desafio.

@@ -1,5 +1,5 @@
 import type { HealthResponse } from '@bts/shared';
-import { achievements, detail, levels, progressSummary, summaries } from './fixtures';
+import { achievements, detail, levels, progressSummary, summaries, youtubeOff } from './fixtures';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
@@ -34,6 +34,9 @@ export const defaultHandlers = [
   }),
   http.get(`${API}/challenges/:id/submissions`, () => HttpResponse.json([])),
   http.get(`${API}/achievements`, () => HttpResponse.json(achievements)),
+  http.get(`${API}/settings/youtube`, () => HttpResponse.json(youtubeOff)),
+  http.get(`${API}/music/favorites`, () => HttpResponse.json([])),
+  http.get(`${API}/music/history`, () => HttpResponse.json([])),
   http.get(`${API}/achievements/unlocked`, () => HttpResponse.json(achievements.filter((a) => a.unlocked).reverse())),
 ];
 
