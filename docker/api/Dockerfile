@@ -14,7 +14,8 @@ COPY apps/api/prisma.config.ts apps/api/
 RUN pnpm install --frozen-lockfile --filter @bts/api...
 COPY packages packages
 COPY apps/api apps/api
-RUN pnpm --filter @bts/shared build && pnpm --filter @bts/api build
+# Pacotes (shared + challenges, que gera o bundle de conteúdo usado pelo seed) e a API.
+RUN pnpm --filter @bts/shared build && pnpm --filter @bts/challenges build && pnpm --filter @bts/api build
 
 FROM build AS runtime
 WORKDIR /repo/apps/api

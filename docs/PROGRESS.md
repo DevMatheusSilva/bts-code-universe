@@ -69,3 +69,139 @@ desktop (1440×900) e celular (390×844) sem erros de console.
   na máquina da usuária; ver riscos em `IMPLEMENTATION_PLAN.md`.
 - Páginas além de Início/Aprender ainda são cascas honestas (sem dados falsos) — chegam nas Fases 2, 4 e 5.
 - O emoji 💜 aparece como quadrado só no Chromium do sandbox (sem fonte de emoji); navegadores reais renderizam.
+
+---
+
+## Fase 2 — Experiência central de aprendizado (2026-12-14)
+
+O PRD exige "pelo menos um desafio funcional ponta a ponta" na Fase 2. Como isso depende de execução real,
+**o núcleo da Fase 3 foi antecipado**: adaptador Judge0, Run/Submit, submissões e progresso. Ficaram para a
+Fase 3 os itens de robustez listados em `IMPLEMENTATION_PLAN.md`.
+
+### Entregue
+
+**Conteúdo → banco**
+- `@bts/challenges` gera `dist/content.bundle.json` no build: todos os desafios validados pelo schema e um
+  hash sha256 de cada um. O seed lê o bundle e não precisa de TypeScript em produção.
+- O seed recusa: bundle editado à mão (o hash não confere), números ou slugs duplicados, um número fora da
+  faixa do nível e um nível inexistente. Ele valida tudo antes de escrever qualquer linha.
+- O seed é idempotente. Só reescreve desafios cujo hash mudou e nunca apaga desafios nem progresso.
+- Migration `challenge_time_limit` adiciona `timeLimitSeconds`.
+
+**API**
+- Rotas:
+  - `GET /challenges`, com filtros por nível, dificuldade, tópico, status e busca sem acento.
+  - `GET /challenges/:slug`.
+  - `POST /challenges/:slug/hints/:index`. As dicas são progressivas, a visualização fica registrada e não
+    é possível pular dicas.
+  - `GET /levels` e `GET /levels/:slug/challenges`.
+  - `GET /progress`, `/progress/challenges`, `/progress/levels` e `/progress/recent`. Incluem a sequência
+    de dias (fuso configurável em `APP_TIMEZONE`) e o próximo desafio recomendado.
+  - `GET` e `PUT /drafts/:challengeId`, com no máximo 64 KB.
+  - `POST /submissions/run` e `POST /submissions/submit`, com limite próprio de 20 por minuto.
+  - `GET /submissions/:id` e `GET /challenges/:id/submissions`.
+- As respostas públicas usam um `select` explícito: solução de referência e casos de teste nunca são lidos
+  pelas rotas públicas. A explicação da solução só aparece depois do aceite.
+- **Adaptador Judge0** (`ExecutionProvider`):
+  - Envia com `wait=false` e acompanha por polling com intervalos crescentes e prazo final.
+  - Usa base64 e envia os limites definidos pelo backend.
+  - Converte os status do Judge0 1.13 em resultados neutros, testado com respostas no formato real.
+  - Detalhes de infraestrutura (como erros de cgroup) vão só para o log.
+- **Run** executa só os exemplos. Não conta tentativa e marca o desafio como iniciado.
+- **Submit** executa todos os testes:
+  - Persiste a submissão e atualiza tentativas, `failedBeforeAccepted`, conclusão e
+    `firstAcceptedSubmissionId`.
+  - Duas submissões aceitas ao mesmo tempo não concluem o desafio duas vezes: o `UPDATE` é condicional.
+  - Aceitar de novo ou errar depois nunca rebaixa um desafio concluído.
+  - Falha do provedor devolve 503 com mensagem clara e não registra nada.
+- **Saneamento da resposta** (`public-result.ts`). O código da aprendiz roda no mesmo processo que lê as
+  entradas ocultas, então qualquer canal de saída poderia vazá-las:
+  - Testes ocultos devolvem só o veredito e, em erro de execução, só o tipo da exceção.
+  - No Submit, erros ao carregar o código também devolvem só o tipo da exceção.
+  - Os testes de integração cobrem tentativas reais de vazamento por `print` e por `sys._getframe`.
+
+**Web**
+- **Dashboard** com dados reais:
+  - Próximo desafio recomendado (ou "continue de onde parou").
+  - Totais sobre 100, desafios em andamento, nível atual e sequência de dias.
+  - Progresso por nível e desafios concluídos recentemente.
+- **Trilha**: os 5 níveis com progresso real, desafios publicados, próximo desafio destacado e contagem
+  honesta dos que ainda estão sendo escritos.
+- **Listagem**: filtros guardados na URL, tópicos vindos do banco, status de cada desafio e estado vazio
+  com opção de limpar os filtros.
+- **Workspace** em `/desafios/:slug`, carregado sob demanda:
+  - Divisão redimensionável no desktop (mouse ou teclado), painéis empilhados no celular.
+  - Abas Descrição, Dicas, Solução (trancada até o aceite) e Submissões.
+  - A história fica separada do enunciado.
+  - Exemplos aparecem como literais Python.
+- **Monaco empacotado localmente**, sem CDN:
+  - Só a API do editor, as funcionalidades padrão e a gramática de Python.
+  - Tema `bts-night` e atalhos Ctrl+Enter (Executar), Ctrl+Shift+Enter (Enviar) e Ctrl+S (salvar).
+  - Erros de sintaxe são marcados na linha do editor.
+- **Rascunhos** em duas cópias:
+  - `localStorage` imediato e backend com atraso de 1,2 s.
+  - Ao abrir o desafio vale a cópia mais recente. Edições feitas offline são reenviadas.
+  - Ao sair com alterações pendentes, o rascunho é salvo na hora.
+- **Resetar** o código pede uma segunda confirmação.
+- **Painel de resultados**:
+  - Status, contagem de testes, tempo e memória, e uma mensagem de incentivo.
+  - Uma aba por exemplo, com entrada, saída esperada, saída obtida, prints e erro.
+  - Os testes ocultos aparecem só como resumo.
+  - No aceite: complexidade, link para a explicação e próximo desafio.
+  - Em falha do provedor: mensagem clara, botão de tentar de novo e o código preservado.
+- **Disponibilidade da execução**: sem Judge0 configurado, Executar e Enviar ficam desabilitados com uma
+  explicação. A interface nunca simula uma execução.
+
+**Ferramentas de teste**
+- **Duplo de teste do Judge0** (`apps/api/test/support/fake-judge0.ts`): implementa o subconjunto da API
+  REST usado pelo adaptador e roda o programa com Python 3.8 local, **sem sandbox**. É exclusivo dos testes
+  e se recusa a iniciar com `NODE_ENV=production`. A aplicação nunca o usa.
+- `pnpm e2e` (Playwright) sobe uma stack isolada: PostgreSQL descartável, migrations, seed, duplo do
+  Judge0, API compilada e Vite.
+
+### Testes executados
+
+| Pacote | Testes | Resultado |
+|---|---|---|
+| `@bts/shared` | 4 | ✅ |
+| `@bts/challenges` | 40 (+ bundle: hash, schema, duplicatas) | ✅ |
+| `@bts/api` | 52: mapper, Judge0, saneamento, streak; integração com PostgreSQL real; Run/Submit ponta a ponta com Python 3.8 | ✅ |
+| `@bts/web` | 32: dashboard, trilha, listagem e workspace (Run, Submit, aceite, falha, rascunhos, dicas, reset, 404), com MSW | ✅ |
+| E2E Playwright | 2 (jornada completa no desktop; workspace e listagem no celular, sem rolagem horizontal) | ✅ |
+| Typecheck e build de produção | — | ✅ |
+| Bundle do frontend | Sem source maps e sem soluções, testes ocultos ou nomes de funções de referência | ✅ |
+
+A suíte completa rodou duas vezes seguidas, sem falhas.
+
+### Critérios de aceitação da Fase 2
+- ✅ Dashboard, Trilha, Listagem e Detalhe do desafio com dados reais.
+- ✅ Monaco com Python e código inicial; reset; rascunhos local e no backend.
+- ✅ Executar os exemplos, Enviar com todos os testes e painel de resultados.
+- ✅ Desafio funcional ponta a ponta, verificado no navegador real pelo E2E.
+- 🟡 **Com o Judge0 real**: o adaptador foi testado contra o formato da API do Judge0 1.13 e contra o
+  duplo de teste. **Ainda falta rodar na sua máquina com o Docker** (`docker compose --profile judge0 up -d`
+  e `JUDGE0_BASE_URL=http://localhost:2358`).
+
+### Problemas encontrados e corrigidos
+- `insertText` no Monaco aplica auto-indentação e duplicou a indentação do Python. O app mostrou
+  corretamente o `IndentationError` na linha certa. O E2E passou a colar pela área de transferência.
+  *(E2E)*
+- No desktop, o `<main>` com `flex-1` ignorava a altura do viewport. O editor crescia junto com o conteúdo
+  e gerava um loop de `ResizeObserver`. Corrigido com `lg:flex-none`. *(E2E e medição das alturas no navegador)*
+- O detalhe do Internal Error do Judge0 (cgroup) chegava à aprendiz. Agora vai só para o log. *(teste de integração)*
+- O tipo da exceção não era extraído quando o harness cortava o traceback. *(teste de integração)*
+- Tempos menores que 1 ms apareciam como "0 ms". Agora aparecem como "< 1 ms". *(captura de tela)*
+- Teste de workspace instável sob a carga da suíte inteira, por causa da rota carregada sob demanda. Prazo
+  de espera ajustado. *(execuções repetidas)*
+- `apps/web/tsconfig.tsbuildinfo` estava versionado. Agora é ignorado.
+
+### Limitações conhecidas
+- **Judge0 real e Docker ainda não executados** neste ambiente (não há Docker aqui).
+- O bundle do editor tem 4 MB (1 MB com gzip). Ele só carrega na página do desafio; dá para enxugar as
+  funcionalidades do Monaco na Fase 7. O bundle inicial tem 621 KB (188 KB com gzip).
+- Com acesso ao próprio processo, o código da aprendiz poderia forjar a linha de resultado e se "aprovar".
+  Isso só engana a própria aprendiz (plataforma de uma pessoa) e não vaza testes, porque a comparação
+  acontece no backend. Fica documentado para quando houver ranking ou várias usuárias.
+- Ainda não há limite de execuções simultâneas por processo (só o rate limit por minuto). Fica para a Fase 3.
+- A celebração do JK e as conquistas são da Fase 4. Por enquanto o aceite mostra uma confirmação simples, e
+  o Dashboard avisa que as conquistas chegam na Fase 4.

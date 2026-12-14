@@ -18,7 +18,8 @@
     "typecheck": "pnpm build:packages && pnpm -r typecheck",
     "test": "pnpm build:packages && pnpm -r test",
     "challenges:validate": "pnpm --filter @bts/challenges validate",
-    "challenges:build-tests": "pnpm --filter @bts/challenges build-tests"
+    "challenges:build-tests": "pnpm --filter @bts/challenges build-tests",
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0"

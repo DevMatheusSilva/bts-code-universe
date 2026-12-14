@@ -33,23 +33,22 @@ responsivo, rotas, status real da API), Docker Compose (db, api, web, Judge0), `
 Schema Zod, sistema de tipos, harness Python, comparadores, avaliação, gerador de código inicial, carregador,
 validador + `build-tests`, 3 desafios completos.
 
-### ⬜ Fase 2 — Experiência central de aprendizado
-- [ ] Seed dos desafios (via `@bts/challenges/content`), com recusa de desafios inválidos
-- [ ] API: `GET /challenges`, `/challenges/:slug`, `/levels`, `/levels/:slug/challenges` (sem ocultos/solução)
-- [ ] API: rascunhos (`GET/PUT /drafts/:challengeId`)
-- [ ] Web: Dashboard com progresso real, Trilha, listagem com filtros, página do desafio
-- [ ] Web: Monaco (lazy-load, tema roxo, Python), reset, rascunho local + backend
-- [ ] Web: painel de resultados; Run/Submit ligados à API
-- [ ] Teste: resposta pública nunca contém `tests`/`referenceSolution`/`output` oculto
-- Critério: um desafio funcional ponta a ponta (com Judge0 real na máquina da usuária)
+### ✅ Fase 2 — Experiência central de aprendizado
+Concluída em 2026-12-14. Seed por bundle validado; API de desafios, níveis, progresso, dicas, rascunhos e
+submissões; Dashboard, Trilha, Listagem e Workspace (Monaco local, Run/Submit, resultados, rascunhos);
+E2E no navegador. O **núcleo da Fase 3 foi antecipado** (era necessário para ter um desafio ponta a ponta).
+Pendente para fechar o critério: rodar uma vez com o **Judge0 real via Docker** na máquina da usuária.
 
-### ⬜ Fase 3 — Execução e avaliação
-- [ ] `ExecutionProvider` + adaptador Judge0 (`wait=false` + polling com backoff e timeout)
-- [ ] Mapeamento de status do Judge0 → `ExecutionOutcome` (testado com respostas gravadas)
-- [ ] Run (exemplos visíveis) × Submit (todos, ocultos agregados)
-- [ ] Submissões persistidas; progresso idempotente; falha do provedor não conta tentativa
-- [ ] Rate limit específico de execução; limite de tamanho do código; sanitização de erros
-- [ ] `pnpm judge0:check` (verificação real do Judge0 configurado)
+### 🟡 Fase 3 — Execução e avaliação (robustez)
+- [x] `ExecutionProvider` + adaptador Judge0 (`wait=false` + polling com backoff e prazo)
+- [x] Mapeamento de status do Judge0 → `ExecutionOutcome` (testado com respostas no formato real)
+- [x] Run (exemplos visíveis) × Submit (todos, ocultos agregados e saneados)
+- [x] Submissões persistidas; progresso idempotente; falha do provedor não conta tentativa
+- [x] Rate limit específico de execução; limite de tamanho do código; detalhes do provedor só no log
+- [ ] `pnpm judge0:check` (verificação real do Judge0 configurado + saúde real em `/health`)
+- [ ] Limite de execuções simultâneas por processo (fila/semáforo) e resposta 429 clara
+- [ ] Testes do adaptador contra respostas gravadas do Judge0 real (capturadas na máquina da usuária)
+- [ ] Validar Docker Compose (`app` + `judge0`) de ponta a ponta
 
 ### ⬜ Fase 4 — Experiência BTS
 Celebração do JK (primeira vez; feedback menor nas seguintes), mensagens por marco, conquistas
@@ -81,11 +80,11 @@ persistência, fallbacks, README/deploy, relatório final, `challenges:validate 
 | Harness + avaliação | Python 3.8 real (`packages/challenges`) |
 | Validador de conteúdo | Fixtures positivas e negativas |
 | Comparadores / tipos | Unitários |
-| Adaptador Judge0 | HTTP mockado com respostas reais gravadas + `judge0:check` contra Judge0 real |
+| Adaptador Judge0 | Mapper com respostas no formato real; integração contra o duplo de teste (Python 3.8); `judge0:check` contra o Judge0 real (Fase 3) |
 | Motor de conquistas | Funções puras |
 | Progresso / submissões | Integração com PostgreSQL embarcado real |
 | YouTube | HTTP mockado; fallback sem chave |
-| Telas | Vitest + Testing Library + MSW; E2E Playwright |
+| Telas | Vitest + Testing Library + MSW; E2E Playwright (`pnpm e2e`, stack isolada) |
 
 ## Riscos abertos
 

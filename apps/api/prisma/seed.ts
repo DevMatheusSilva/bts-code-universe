@@ -5,9 +5,10 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { DEFAULT_USER_ID, DEFAULT_USER_NAME } from '../src/common/user/default-user';
 import { PrismaClient } from '../src/generated/prisma/client';
 import { LEVEL_SEED } from './levels';
+import { seedChallenges, type ChallengeSeedReport } from './seed-challenges';
 
 /** Seed idempotente: pode rodar várias vezes sem duplicar nem apagar progresso. */
-export async function seed(prisma: PrismaClient): Promise<void> {
+export async function seed(prisma: PrismaClient): Promise<ChallengeSeedReport> {
   await prisma.user.upsert({
     where: { id: DEFAULT_USER_ID },
     update: {},
@@ -27,12 +28,19 @@ export async function seed(prisma: PrismaClient): Promise<void> {
       },
     });
   }
+
+  return seedChallenges(prisma);
 }
 
 if (require.main === module) {
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
   seed(prisma)
-    .then(() => console.log('Seed concluído.'))
+    .then((r) => {
+      console.log(
+        `Seed concluído. Desafios: ${r.created.length} criado(s), ${r.updated.length} atualizado(s), ${r.unchanged.length} sem mudança.`,
+      );
+      if (r.orphaned.length) console.warn(`Atenção: no banco mas fora do conteúdo (mantidos): ${r.orphaned.join(', ')}`);
+    })
     .catch((err) => {
       console.error(err);
       process.exitCode = 1;

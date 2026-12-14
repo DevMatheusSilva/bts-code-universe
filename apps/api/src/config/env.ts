@@ -24,6 +24,19 @@ export const envSchema = z.object({
   JUDGE0_PYTHON_LANGUAGE_ID: z.coerce.number().int().positive().default(71),
 
   YOUTUBE_API_KEY: optionalString,
+
+  /** Fuso usado para "dias seguidos" de estudo. */
+  APP_TIMEZONE: z
+    .string()
+    .default('America/Sao_Paulo')
+    .refine((tz) => {
+      try {
+        new Intl.DateTimeFormat('en-CA', { timeZone: tz });
+        return true;
+      } catch {
+        return false;
+      }
+    }, { message: 'fuso horário IANA inválido (ex.: America/Sao_Paulo)' }),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

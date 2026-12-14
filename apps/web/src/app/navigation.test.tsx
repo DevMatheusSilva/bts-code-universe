@@ -34,9 +34,10 @@ describe('navegação principal', () => {
     expect(within(sidebarNav!).getByRole('link', { name: /aprender/i })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('mostra os 5 níveis na trilha', () => {
+  it('mostra os 5 níveis na trilha', async () => {
     renderApp('/aprender');
-    expect(screen.getAllByRole('listitem').filter((li) => /Nível \d/.test(li.textContent ?? ''))).toHaveLength(5);
+    expect(await screen.findByRole('heading', { level: 2, name: 'BTS Legend' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').filter((li) => /^Nível \d/.test(li.textContent ?? ''))).toHaveLength(5);
   });
 
   it('oferece link para pular ao conteúdo', () => {

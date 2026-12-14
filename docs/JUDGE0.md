@@ -63,3 +63,10 @@ como `list[int]` funcionam mesmo no 3.8.
 - As **saídas esperadas nunca saem do backend**: a comparação acontece na API (`@bts/challenges/evaluate`).
 - Limites de execução são definidos pelo backend, nunca pelo cliente (PRD §14.4).
 - Chamadas usam `wait=false` + polling (PRD §14.4); `ENABLE_WAIT_RESULT=false` no `judge0.conf`.
+
+## Duplo de teste (somente testes automatizados)
+
+`apps/api/test/support/fake-judge0.ts` implementa o subconjunto da API do Judge0 usado pelo adaptador e roda o
+programa com o Python 3.8 local **sem sandbox**. Ele existe para testar a API e o E2E (`pnpm e2e`) em máquinas sem
+Docker e **nunca** deve ser apontado por `JUDGE0_BASE_URL` em desenvolvimento ou produção (o script se recusa a
+subir com `NODE_ENV=production`).

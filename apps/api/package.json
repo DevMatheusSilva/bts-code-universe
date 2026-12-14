@@ -19,6 +19,7 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@bts/challenges": "workspace:*",
     "@bts/shared": "workspace:*",
     "@nestjs/common": "12.6.3",
     "@nestjs/config": "12.1.1",

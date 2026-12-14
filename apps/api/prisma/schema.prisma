@@ -90,6 +90,8 @@ model Challenge {
   timeComplexity     String
   spaceComplexity    String
   supportedLanguages String[]
+  /// Limite de CPU por teste, em segundos, aplicado pelo harness.
+  timeLimitSeconds   Float      @default(2)
   /// Hash do conteúdo de origem, para seeds idempotentes.
   contentHash        String
   createdAt          DateTime   @default(now())

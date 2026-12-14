@@ -15,6 +15,13 @@ export const routes: RouteObject[] = [
       { index: true, element: <DashboardPage /> },
       { path: 'aprender', element: <LearnPage /> },
       { path: 'desafios', element: <ChallengesPage /> },
+      // Workspace ocupa a tela toda (sem a largura máxima das outras páginas).
+      {
+        path: 'desafios/:slug',
+        handle: { fullBleed: true },
+        // Carregado sob demanda: markdown, workspace e (depois) o Monaco ficam fora do bundle inicial.
+        lazy: async () => ({ Component: (await import('@/features/workspace/ChallengeWorkspacePage')).ChallengeWorkspacePage }),
+      },
       { path: 'musica', element: <MusicPage /> },
       { path: 'conquistas', element: <AchievementsPage /> },
       { path: 'perfil', element: <ProfilePage /> },

@@ -1,4 +1,5 @@
 import type { HealthResponse } from '@bts/shared';
+import { detail, levels, progressSummary, summaries } from './fixtures';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
@@ -16,4 +17,22 @@ export const healthOk: HealthResponse = {
 };
 
 /** Servidor MSW: mocks de rede apenas nos testes automatizados. */
-export const server = setupServer(http.get(`${API}/health`, () => HttpResponse.json(healthOk)));
+export const defaultHandlers = [
+  http.get(`${API}/health`, () => HttpResponse.json(healthOk)),
+  http.get(`${API}/progress`, () => HttpResponse.json(progressSummary)),
+  http.get(`${API}/levels`, () => HttpResponse.json(levels)),
+  http.get(`${API}/challenges`, () => HttpResponse.json(summaries)),
+  http.get(`${API}/challenges/:slug`, ({ params }) =>
+    params.slug === detail.slug
+      ? HttpResponse.json(detail)
+      : HttpResponse.json({ statusCode: 404, error: 'Not Found', message: 'Desafio não encontrado.', path: '', timestamp: '' }, { status: 404 }),
+  ),
+  http.get(`${API}/drafts/:id`, () => HttpResponse.json({ draft: null })),
+  http.put(`${API}/drafts/:id`, async ({ request, params }) => {
+    const body = (await request.json()) as { language: string; sourceCode: string };
+    return HttpResponse.json({ challengeId: params.id, ...body, updatedAt: new Date().toISOString() });
+  }),
+  http.get(`${API}/challenges/:id/submissions`, () => HttpResponse.json([])),
+];
+
+export const server = setupServer(...defaultHandlers);

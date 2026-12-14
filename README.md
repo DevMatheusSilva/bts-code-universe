@@ -34,7 +34,8 @@ pnpm install
 # Banco (Docker)
 docker compose up -d db
 pnpm db:migrate        # aplica as migrations
-pnpm db:seed           # aprendiz padrão + níveis (idempotente)
+pnpm build:packages    # gera o bundle de conteúdo dos desafios (usado pelo seed)
+pnpm db:seed           # aprendiz padrão + níveis + desafios (idempotente)
 
 # Execução de código (opcional, mas necessária para Run/Submit) — veja docs/JUDGE0.md
 docker compose --profile judge0 up -d
@@ -56,6 +57,7 @@ pnpm dev               # API em http://localhost:3000/api · Web em http://local
 | `pnpm typecheck` | Checagem de tipos de todo o monorepo |
 | `pnpm build` | Build de produção |
 | `pnpm challenges:validate` | Valida o banco de desafios executando as soluções pelo harness real |
+| `pnpm e2e` | Jornada E2E no navegador (Playwright): sobe banco descartável, API real, web e o **duplo de teste** do Judge0 |
 | `pnpm challenges:build-tests` | Gera os testes ocultos a partir dos geradores (referência × força-bruta) |
 
 ## Variáveis de ambiente

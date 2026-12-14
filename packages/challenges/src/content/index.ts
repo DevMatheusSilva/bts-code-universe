@@ -70,3 +70,5 @@ export async function loadAllChallenges(root = CONTENT_ROOT): Promise<LoadedChal
   for (const dir of listChallengeDirs(root)) out.push(await loadChallenge(dir));
   return out;
 }
+
+export * from './bundle.js';
