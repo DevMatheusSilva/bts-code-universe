@@ -1,3 +1,16 @@
+# 🚨 Importante
+Antes do README real, apenas um aviso:
+
+**Esse projeto foi feito especialmente para UMA fã do BTS de nome _Ana Laura Nolasco Lunardi_, portanto, se você não for ela pode ir vazando.**
+
+Se você for ela, bom, seja bem vinda amiga Anaaa, espero que aproveite esse projeto e possa treinar suas habilidades em LeetCode com ele. E muito 
+importante, isso não é um presente é eu te chamando de desempregada e te mandando estudar mesmo tá ? Claro, se quiser começar ano que vem pode
+começar, não tem problema, porém é pra usar. Só consegui 100 exercícios, se precisar eu crio mais, mas desprecise. 
+
+<img align="center" width="240" height="240" alt="VBtsvGIF" src="https://github.com/user-attachments/assets/73f5a140-75e1-4903-a49b-aa291d73a788" />
+
+No mais Love You my Friend, se divirta 😁🫰
+
 # BTS Code Universe 💜
 
 Plataforma gamificada para aprender **estruturas de dados e algoritmos em Python**, com 100 desafios originais
