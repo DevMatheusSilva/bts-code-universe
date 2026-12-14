@@ -8,6 +8,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, resetLearnerData } from './app';
 
 const bundle = readContentBundle();
+const publishedIn = (level: string) => bundle.challenges.filter((c) => c.spec.level === level).map((c) => c.spec.slug);
 const first = bundle.challenges[0]!;
 
 /** Strings que jamais podem aparecer numa resposta pública. */
@@ -63,7 +64,8 @@ describe('API de desafios (integração, banco real)', () => {
     const easy = await request(http).get('/api/challenges?difficulty=easy').expect(200);
     expect((easy.body as ChallengeSummary[]).every((c) => c.difficulty === 'easy')).toBe(true);
     const hyyh = await request(http).get('/api/challenges?level=hyyh').expect(200);
-    expect(hyyh.body).toEqual([]);
+    expect((hyyh.body as ChallengeSummary[]).map((c) => c.slug).sort()).toEqual(publishedIn('hyyh').sort());
+    expect((hyyh.body as ChallengeSummary[]).every((c) => c.level.slug === 'hyyh')).toBe(true);
     const topic = await request(http).get(`/api/challenges?topic=${first.spec.primaryTopic}`).expect(200);
     expect((topic.body as ChallengeSummary[]).map((c) => c.slug)).toContain(first.spec.slug);
     const search = await request(http).get('/api/challenges?q=LEITE de banana').expect(200);
@@ -108,11 +110,12 @@ describe('API de desafios (integração, banco real)', () => {
   it('lista os níveis com contagens reais e um nível com seus desafios', async () => {
     const levels = (await request(http).get('/api/levels').expect(200)).body as LevelProgress[];
     expect(levels.map((l) => l.slug)).toEqual(['debut', 'hyyh', 'love-yourself', 'map-of-the-soul', 'bts-legend']);
-    expect(levels[0]).toMatchObject({ totalChallenges: 20, publishedChallenges: bundle.challenges.length, completedChallenges: 0, status: 'in_progress' });
-    expect(levels[1]).toMatchObject({ publishedChallenges: 0, status: 'not_started' });
+    expect(levels[0]).toMatchObject({ totalChallenges: 20, publishedChallenges: publishedIn('debut').length, completedChallenges: 0, status: 'in_progress' });
+    for (const level of levels) expect(level.publishedChallenges).toBe(publishedIn(level.slug).length);
+    expect(levels[1]).toMatchObject({ completedChallenges: 0, status: 'not_started' });
 
     const debut = await request(http).get('/api/levels/debut/challenges').expect(200);
-    expect(debut.body.challenges).toHaveLength(bundle.challenges.length);
+    expect(debut.body.challenges).toHaveLength(publishedIn('debut').length);
     await request(http).get('/api/levels/inexistente/challenges').expect(404);
   });
 

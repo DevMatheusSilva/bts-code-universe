@@ -70,9 +70,11 @@ export function ChallengesPage() {
         eyebrow="Desafios"
         title="Arena de desafios"
         description={
-          published !== undefined
-            ? `${published} de ${TOTAL_CHALLENGES} desafios publicados até agora. Todos ficam abertos: escolha por nível, dificuldade ou tópico.`
-            : 'Navegue, filtre e escolha seu próximo problema.'
+          published === undefined
+            ? 'Navegue, filtre e escolha seu próximo problema.'
+            : published >= TOTAL_CHALLENGES
+              ? `Os ${TOTAL_CHALLENGES} desafios estão abertos: escolha por nível, dificuldade ou tópico.`
+              : `${published} de ${TOTAL_CHALLENGES} desafios publicados até agora. Todos ficam abertos: escolha por nível, dificuldade ou tópico.`
         }
       />
 

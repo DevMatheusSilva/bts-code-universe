@@ -68,16 +68,21 @@ Extras pedidos pela usuária: **limite diário de pesquisas** (padrão 80, bloqu
 **chave configurável pela interface** (Perfil → Integrações).
 Pendente da usuária: criar a chave e validar uma busca real (não há chave neste ambiente).
 
-### 🟡 Fase 6 — Banco de 100 desafios (frente própria, contínua)
-Lotes de ~10, validador verde a cada lote. Progresso: **3/100**.
+### ✅ Fase 6 — Banco de 100 desafios (frente própria)
+Os **100 desafios** estão escritos e validados (`challenges:validate --complete` verde). Todos têm história,
+enunciado e objetivos com temática BTS, e a narrativa está ligada à mecânica (ex.: fila do fansign → deque;
+turnê mundial → caixeiro viajante com bitmask).
 
-| Nível | Meta | Prontos |
-|---|---|---|
-| Debut | 20 | 3 |
-| HYYH | 25 | 0 |
-| Love Yourself | 25 | 0 |
-| Map of the Soul | 20 | 0 |
-| BTS Legend | 10 | 0 |
+| Nível | Meta | Prontos | Fácil / Médio / Difícil |
+|---|---|---|---|
+| Debut | 20 | 20 | 18 / 2 / 0 |
+| HYYH | 25 | 25 | 9 / 16 / 0 |
+| Love Yourself | 25 | 25 | 8 / 15 / 2 |
+| Map of the Soul | 20 | 20 | 2 / 14 / 4 |
+| BTS Legend | 10 | 10 | 0 / 0 / 10 |
+
+Cada desafio tem referência, força-bruta independente, gerador determinístico (conferido com duas sementes
+de hash) e 8 a 19 testes ocultos (1.589 no total).
 
 ### ⬜ Fase 7 — Qualidade e entrega
 E2E Playwright (jornada PRD §17), responsividade, fronteiras de segurança (bundle sem conteúdo privado),
@@ -102,7 +107,8 @@ persistência, fallbacks, README/deploy, relatório final, `challenges:validate 
    de verdade — a UI mostra o estado com honestidade, mas o critério da Fase 2/3 depende disso.
 2. **Docker não validado no sandbox de desenvolvimento** (não há Docker aqui): Dockerfiles e Compose
    precisam ser testados na máquina da usuária.
-3. **Volume de autoria** dos 97 desafios restantes, com qualidade e sem repetição de mecânica.
+3. **Qualidade didática dos 100 desafios** só foi revisada por máquina (validador, força-bruta, similaridade);
+   falta uma leitura humana dos textos e uma calibragem de dificuldade com a aprendiz.
 4. **YouTube real não validado aqui** (sem chave neste ambiente): formato de resposta e de erro seguem a
    documentação do Google e estão cobertos pelo duplo de teste; falta uma busca real com a chave da usuária.
 5. **Tamanho dos testes**: cada submissão envia todas as entradas ocultas; limite de 512 KB por desafio.

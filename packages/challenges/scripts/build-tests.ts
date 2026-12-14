@@ -2,7 +2,7 @@
  * pnpm build-tests [--only <trecho-da-pasta>]
  *
  * Para cada desafio com generator.py:
- *  1. gera entradas com semente fixa (= número do desafio) — determinístico;
+ *  1. gera entradas com semente fixa (= número do desafio) e confere que o gerador é determinístico;
  *  2. calcula as saídas com a solução de referência, pelo harness real;
  *  3. exige que a solução força-bruta concorde (casos marcados skip_brute são os grandes);
  *  4. grava tests.json (versionado; é a fonte de verdade dos testes ocultos).
@@ -36,7 +36,18 @@ async function build(dir: string): Promise<void> {
     return;
   }
 
-  const raw = execFileSync(PYTHON_BIN, ['-I', DRIVER, join(dir, 'generator.py'), String(ch.spec.number)], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  // Roda o gerador duas vezes com sementes de hash diferentes: iterar sobre set/dict de strings sem ordenar
+  // mudaria os testes a cada build. (-s e não -I, porque -I ignoraria PYTHONHASHSEED.)
+  const runGenerator = (hashSeed: string) =>
+    execFileSync(PYTHON_BIN, ['-s', DRIVER, join(dir, 'generator.py'), String(ch.spec.number)], {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, PYTHONHASHSEED: hashSeed },
+    });
+  const raw = runGenerator('1');
+  if (runGenerator('2') !== raw) {
+    throw new Error(`${ch.spec.slug}: generator.py não é determinístico (ordem de set/dict de strings?). Use sorted(...).`);
+  }
   const cases = JSON.parse(raw) as GenCase[];
 
   const ref = await runSolution(ch, ch.reference, cases.map((c) => ({ args: c.args, output: null })));

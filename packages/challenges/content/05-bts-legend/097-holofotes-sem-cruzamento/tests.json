@@ -1,0 +1,1 @@
+[{"args":{"n":2},"output":0},{"args":{"n":5},"output":10},{"args":{"n":6},"output":4},{"args":{"n":7},"output":40},{"args":{"n":8},"output":92},{"args":{"n":9},"output":352,"large":true},{"args":{"n":10},"output":724,"large":true},{"args":{"n":11},"output":2680,"large":true}]

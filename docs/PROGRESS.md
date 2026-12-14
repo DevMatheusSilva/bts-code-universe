@@ -407,3 +407,78 @@ O bundle de produção da web não contém chave nem chamadas à Data API, só o
 - O cache de buscas fica na memória e é perdido ao reiniciar. Isso não afeta o limite, que fica no banco.
 - O limite conta tentativas: uma pesquisa que falha no Google também conta, porque o Google também cobra
   a cota nesse caso.
+
+## Fase 6 — Banco de 100 desafios (2026-12-14)
+
+### Entregue
+- **100/100 desafios** em `packages/challenges/content/`, nos cinco níveis (20 · 25 · 25 · 20 · 10).
+  Distribuição de dificuldade: Debut 18 fáceis e 2 médios; HYYH 9 e 16; Love Yourself 8, 15 e 2 difíceis;
+  Map of the Soul 2, 14 e 4; BTS Legend 10 difíceis.
+- **Temática BTS em todos** (pedido da usuária): cada desafio tem uma história com integrantes e uma
+  situação da carreira (turnê, fansign, estúdio, MV, BTS Festa…). A narrativa explica a mecânica. Por
+  exemplo: a fila do fansign do Jin com passe VIP é uma `deque`; as dependências da produção do álbum são
+  uma ordenação topológica; a turnê mundial saindo de Seul é o caixeiro viajante com bitmask. Os sete
+  integrantes aparecem em 22 a 51 desafios cada.
+- Os textos **não falam pelos integrantes**. São situações fictícias e bem-humoradas, sem declarações
+  atribuídas a eles nem fatos inventados apresentados como reais. Marcas reais (nome da empresa) ficaram fora
+  dos slugs e dos títulos.
+- **Cada desafio tem 5 artefatos**: `challenge.ts` (enunciado, exemplos, 3+ dicas, explicação da solução,
+  complexidade), `reference.py`, `brute.py` (solução **independente**, de outro algoritmo sempre que
+  possível: Bellman-Ford contra Dijkstra, permutações contra DP de bitmask, `json` contra parser
+  recursivo…), `generator.py` e `tests.json` gerado (1.589 testes ocultos no total, de 8 a 19 por desafio).
+- **Cobertura**: 34 tópicos como tópico principal e as **100 mecânicas** distintas (o validador garante).
+  Cada tópico só aparece a partir do nível em que é introduzido.
+- O 100º desafio, "A Trilha Final", junta técnicas da jornada (busca binária na resposta + BFS) e fecha com
+  uma mensagem de conclusão.
+
+### Mudanças de infraestrutura
+- `build-tests` roda o gerador **duas vezes com `PYTHONHASHSEED` diferentes** e falha se a saída mudar.
+  Isso pegou um gerador que iterava sobre um `set` de strings.
+- `scripts/lib/gentools.py`: utilitários compartilhados pelos geradores (árvores em ordem de nível, BSTs,
+  grafos e árvores aleatórias, grades, `dedupe`).
+- Dois desafios de complexidade exponencial (#91 caixeiro viajante e #94 atribuição, ambos O(2ⁿ·n…)) têm
+  `timeLimitSeconds: 4`, para dar folga a soluções corretas menos otimizadas em Python puro.
+- Interface: com o catálogo completo, a lista diz "Os 100 desafios estão abertos" e o painel tem uma
+  mensagem própria para quem concluir os 100.
+
+### Testes executados
+
+| Verificação | Resultado |
+|---|---|
+| `challenges:validate --complete` (schema, exemplos, referência ≤ ¼ do limite de tempo, força-bruta, código inicial reprovado, unicidade, similaridade, tópicos por nível, tamanho ≤ 512 KB) | ✅ 100/100 |
+| `build-tests` (determinismo + força-bruta concordando em todos os casos não marcados como grandes) | ✅ 100/100 |
+| `@bts/shared` | ✅ 23 |
+| `@bts/challenges` | ✅ 40 |
+| `@bts/web` | ✅ 52 |
+| `@bts/api` | ✅ 190 (+97). O teste de integração agora submete a **referência e o código inicial dos 100 desafios** pela API real, com o duplo do Judge0 executando Python 3.8: a referência é aceita e o código inicial é reprovado |
+| E2E Playwright | ✅ 4 (a lista no celular renderiza os 100 sem rolagem horizontal) |
+| Typecheck e lint | ✅ |
+
+Referências mais lentas: #91 com 188 ms, #80 com 127 ms e #94 com 118 ms. Todas ficam bem abaixo de ¼ do
+limite.
+
+### Problemas encontrados e corrigidos
+- **Exemplos errados que o validador pegou**:
+  - #18: a saída do exemplo estava errada.
+  - #54: a explicação de um exemplo era confusa e foi trocada por um caso melhor.
+  - #70: "lose" e "sole" diferem em duas letras, então a escada não valia. Montei uma escada real de 8
+    palavras.
+  - #99: a saída correta é 18, não 20.
+  O validador executa todos os exemplos contra a referência, então nenhum exemplo publicado está errado.
+- **Payloads acima de 512 KB** (#51, #52, #59, #65): reduzi os casos grandes.
+- **Testes duplicados** (#37, #57, #83): passaram pelo `dedupe`.
+- **Tópico fora do nível** (#63 usava "backtracking" no Love Yourself): troquei por recursão.
+- **Nome de parâmetro** `T` (#98) violava o snake_case: virou `end_minute`.
+- **Testes da API, do E2E e da web com contagens fixas da época dos 3 desafios**: agora são derivados do
+  bundle. O teste dos 100 desafios zera o limitador por minuto entre os casos, porque são 200 envios
+  seguidos.
+
+### Limitações
+- A revisão de conteúdo foi **automatizada**: corretude, independência da força-bruta, unicidade e
+  similaridade. Ninguém leu os 100 textos como aprendiz. Recomendo ler alguns de cada nível e ajustar a
+  dificuldade percebida.
+- Os limites de tempo foram calibrados com o CPython 3.8 local. No Judge0 real, ou no futuro motor WASI, o
+  desempenho pode ser diferente. Vale rodar `judge0:check`, ou o equivalente do novo motor, com os 100
+  desafios quando o motor estiver definido.
+- Alguns desafios de grafos usam entradas menores que o máximo do enunciado, para caber em 512 KB. A
+  restrição publicada continua sendo um limite superior honesto.

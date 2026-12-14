@@ -145,7 +145,9 @@ describe('Run/Submit ponta a ponta (API real + duplo de teste do Judge0 com Pyth
     expect(bySlug['first-purple-note']).toMatchObject({ unlocked: true, progress: { current: 1, target: 1 } });
     expect(bySlug['army-beginner']).toMatchObject({ unlocked: false, unlockedAt: null, progress: { current: 1, target: 5 } });
     expect(bySlug['map-of-the-soul'].progress).toEqual({ current: 0, target: 20 });
-    expect(bySlug['tree-whisperer'].progress.target).toBe(8);
+    const treeTopics = ['tree-basics', 'binary-trees', 'bst', 'tree-traversal'];
+    const treeChallenges = bundle.challenges.filter((c) => [c.spec.primaryTopic, ...c.spec.secondaryTopics].some((t) => treeTopics.includes(t))).length;
+    expect(bySlug['tree-whisperer'].progress.target).toBe(Math.max(8, treeChallenges));
 
     const unlocked = await request(http).get('/api/achievements/unlocked').expect(200);
     expect(unlocked.body.map((a: { slug: string }) => a.slug).sort()).toEqual(['debugging-queen', 'first-purple-note']);

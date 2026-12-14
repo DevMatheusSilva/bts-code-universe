@@ -56,7 +56,9 @@ function ContinueCard({ summary }: { summary: ProgressSummary }) {
         <p className="mt-2 text-sm text-muted">
           {summary.publishedChallenges === 0
             ? 'Nenhum desafio publicado ainda.'
-            : 'Você concluiu todos os desafios publicados até agora! Novos desafios estão a caminho. 💜'}
+            : summary.publishedChallenges >= summary.totalChallenges
+              ? 'Você concluiu os 100 desafios. Do Debut à Lenda — que jornada! 💜'
+              : 'Você concluiu todos os desafios publicados até agora! Novos desafios estão a caminho. 💜'}
         </p>
       </Card>
     );
@@ -121,7 +123,7 @@ export function DashboardPage() {
             </div>
             <ProgressBar className="mt-3" value={summary.completedChallenges} max={summary.totalChallenges} label="Progresso geral" />
             <dl className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Stat icon={CheckCircle2} label="Concluídos" value={`${summary.completedChallenges}/${summary.totalChallenges}`} hint={`${summary.publishedChallenges} publicados até agora`} />
+              <Stat icon={CheckCircle2} label="Concluídos" value={`${summary.completedChallenges}/${summary.totalChallenges}`} hint={summary.publishedChallenges >= summary.totalChallenges ? 'todos publicados' : `${summary.publishedChallenges} publicados até agora`} />
               <Stat icon={Target} label="Em andamento" value={String(summary.inProgressChallenges)} />
               <Stat icon={Layers} label="Nível atual" value={summary.currentLevel.name} />
               <Stat

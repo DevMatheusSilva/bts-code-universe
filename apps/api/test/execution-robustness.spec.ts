@@ -4,7 +4,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { createTestApp, resetLearnerData } from './app';
+import { createTestApp, resetLearnerData, resetThrottler } from './app';
 import { startFakeJudge0, type FakeJudge0 } from './support/fake-judge0';
 
 const bundle = readContentBundle();
@@ -28,6 +28,8 @@ describe('execução: saúde, concorrência e todo o banco de desafios', () => {
   });
   beforeEach(() => {
     judge0.mode = 'normal';
+    // São 200 envios (referência + código inicial dos 100 desafios): o limite por minuto é testado à parte.
+    resetThrottler(app);
   });
 
   it('/health verifica o Judge0 de verdade (versão e linguagem)', async () => {

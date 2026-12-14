@@ -119,6 +119,8 @@ test('workspace e dashboard no celular @mobile', async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
   await page.screenshot({ path: 'test-results/screens/05-mobile-workspace.png', fullPage: true });
   await page.goto('/desafios');
-  await expect(page.getByRole('list', { name: 'Desafios' }).getByRole('link')).toHaveCount(3);
-  await page.screenshot({ path: 'test-results/screens/06-mobile-list.png', fullPage: true });
+  await expect(page.getByRole('list', { name: 'Desafios' }).getByRole('link')).toHaveCount(100);
+  const listOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(listOverflow).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: 'test-results/screens/06-mobile-list.png' });
 });
