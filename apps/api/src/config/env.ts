@@ -13,7 +13,8 @@ const optionalString = z
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  DATABASE_URL: z.string().url({ message: 'DATABASE_URL deve ser uma URL postgresql:// válida' }),
+  /** Banco SQLite. Caminho relativo à pasta apps/api (onde a API, o Prisma e o seed rodam). */
+  DATABASE_URL: z.string().startsWith('file:', { message: 'DATABASE_URL deve ser um SQLite no formato file:caminho/do/banco.db' }),
   FRONTEND_URL: z.string().url().default('http://localhost:5173'),
 
   /** Motor de execução: 'wasi' (Python em WebAssembly dentro da API) ou 'judge0' (legado, sai na Fase F). */

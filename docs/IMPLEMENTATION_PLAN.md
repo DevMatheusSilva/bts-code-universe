@@ -12,7 +12,7 @@ Documento vivo. Especificação oficial: [`PRD.md`](./PRD.md). Relatórios por f
 | Idioma | Interface e conteúdo em pt-BR (títulos traduzidos) | PRD §1 + decisão da usuária |
 | Visual JK | Ilustração SVG original estilizada; substituível por asset fornecido | Decisão da usuária; direitos de imagem |
 | Monorepo | pnpm workspaces: `apps/{api,web}`, `packages/{shared,challenges}` | PRD §12.3 |
-| Stack | Node 26 LTS, TS 6.0, NestJS 12, Prisma 7.10 (+adapter-pg), PostgreSQL 18, React 19.3, Vite 8, Tailwind 4, React Router 8, TanStack Query 5 | Versões estáveis atuais (Prisma 8 ainda RC; TS 7 não é usado pelo Nest CLI) |
+| Stack | Node 26 LTS, TS 6.0, NestJS 12, Prisma 7.10 (+adapter-better-sqlite3, better-sqlite3 13), SQLite, React 19.3, Vite 8, Tailwind 4, React Router 8, TanStack Query 5 | Versões estáveis atuais (Prisma 8 ainda RC; TS 7 não é usado pelo Nest CLI) |
 | Usuária | Única, ID fixo no seed; `CurrentUserService` é o ponto de troca para auth | PRD §13 (sem auth elaborada) |
 | Rascunhos | Persistidos no backend (`CodeDraft`) + cache local | PRD §16 |
 | Conteúdo | Arquivos versionados (`challenge.ts` + `.py` + `tests.json`) → seed no banco | Revisável, validável, reprodutível |
@@ -98,7 +98,7 @@ persistência, fallbacks, README/deploy, relatório final, `challenges:validate 
 | Comparadores / tipos | Unitários |
 | Adaptador Judge0 | Mapper com respostas no formato real; integração contra o duplo de teste (Python 3.8); `judge0:check` contra o Judge0 real (Fase 3) |
 | Motor de conquistas | Funções puras |
-| Progresso / submissões | Integração com PostgreSQL embarcado real |
+| Progresso / submissões | Integração com SQLite real (arquivo descartável) |
 | YouTube | HTTP mockado; fallback sem chave |
 | Telas | Vitest + Testing Library + MSW; E2E Playwright (`pnpm e2e`, stack isolada) |
 

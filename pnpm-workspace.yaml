@@ -4,12 +4,17 @@ packages:
 
 # Dependências autorizadas a rodar scripts de instalação (binários nativos).
 allowBuilds:
-  "@embedded-postgres/linux-x64": true
+  better-sqlite3: true
   "@prisma/engines": true
   "@swc/core": true
   esbuild: true
   prisma: true
   "@scarf/scarf": false
+
+# better-sqlite3 13 (N-API): o 12.x que o adapter do Prisma pede aborta o processo ao destruir statements no
+# Node 24 (corrigido na 13.0.2), e o binário N-API independe da versão do Node embutida no app desktop.
+overrides:
+  better-sqlite3: 13.2.0
 
 minimumReleaseAgeExclude:
   - jsdom@31.2.0

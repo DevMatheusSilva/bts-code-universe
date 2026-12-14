@@ -1,7 +1,7 @@
 import { config } from 'dotenv';
 
 config({ path: ['.env', '../../.env'], quiet: true });
-import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { DEFAULT_USER_ID, DEFAULT_USER_NAME } from '../src/common/user/default-user';
 import { PrismaClient } from '../src/generated/prisma/client';
 import { LEVEL_SEED } from './levels';
@@ -35,7 +35,7 @@ export async function seed(prisma: PrismaClient): Promise<ChallengeSeedReport> {
 }
 
 if (require.main === module) {
-  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
+  const prisma = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: process.env.DATABASE_URL! }) });
   seed(prisma)
     .then((r) => {
       console.log(

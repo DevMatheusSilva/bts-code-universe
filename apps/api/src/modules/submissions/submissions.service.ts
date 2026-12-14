@@ -80,7 +80,7 @@ export class SubmissionsService {
       await tx.userChallengeProgress.upsert({
         where: { userId_challengeId: { userId, challengeId: challenge.id } },
         update: { attempts: { increment: 1 }, lastAttemptAt: now },
-        create: { userId, challengeId: challenge.id, status: 'in_progress', attempts: 1, lastAttemptAt: now },
+        create: { userId, challengeId: challenge.id, status: 'in_progress', attempts: 1, lastAttemptAt: now, viewedHints: [] },
       });
 
       let firstCompletion = false;
@@ -144,7 +144,7 @@ export class SubmissionsService {
       },
     });
     if (!challenge) throw new NotFoundException('Desafio não encontrado.');
-    if (!challenge.supportedLanguages.includes(input.language)) {
+    if (!(challenge.supportedLanguages as string[]).includes(input.language)) {
       throw new BadRequestException('Esta linguagem não está disponível para este desafio.');
     }
     if (!this.provider.isConfigured() || !this.provider.languages().includes(input.language)) {

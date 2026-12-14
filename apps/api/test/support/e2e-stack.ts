@@ -1,15 +1,13 @@
 /**
  * Sobe a stack completa para os testes E2E (Playwright), isolada do banco de desenvolvimento:
- *   PostgreSQL embarcado descartável → migrations → seed → duplos de teste do Judge0 e do YouTube →
+ *   SQLite descartável → migrations → seed → duplos de teste do Judge0 e do YouTube →
  *   API (build real) → Vite.
  *
  * ⚠️ O Judge0 aqui é o DUPLO DE TESTE (sem sandbox), para máquinas sem Docker. Para validar com o
  * Judge0 real, rode a API normalmente com JUDGE0_BASE_URL apontando para ele.
  */
-import EmbeddedPostgres from 'embedded-postgres';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { startFakeJudge0 } from './fake-judge0';
@@ -20,26 +18,10 @@ const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 5180);
 const apiRoot = resolve(__dirname, '../..');
 const webRoot = resolve(apiRoot, '../web');
 
-function freePort(): Promise<number> {
-  return new Promise((res, rej) => {
-    const srv = createServer();
-    srv.listen(0, () => {
-      const { port } = srv.address() as { port: number };
-      srv.close(() => res(port));
-    });
-    srv.on('error', rej);
-  });
-}
-
 async function main() {
   const children: ChildProcess[] = [];
-  const dir = mkdtempSync(join(tmpdir(), 'bts-e2e-pg-'));
-  const pgPort = await freePort();
-  const pg = new EmbeddedPostgres({ databaseDir: dir, user: 'bts', password: 'bts', port: pgPort, persistent: false, onLog: () => {}, onError: () => {} });
-  await pg.initialise();
-  await pg.start();
-  await pg.createDatabase('bts_e2e');
-  const databaseUrl = `postgresql://bts:bts@localhost:${pgPort}/bts_e2e`;
+  const dir = mkdtempSync(join(tmpdir(), 'bts-e2e-db-'));
+  const databaseUrl = `file:${join(dir, 'e2e.db')}`;
 
   const env = { ...process.env, DATABASE_URL: databaseUrl, NODE_ENV: 'development' as const };
   execFileSync('pnpm', ['exec', 'prisma', 'migrate', 'deploy'], { cwd: apiRoot, env, stdio: 'inherit' });
@@ -76,7 +58,6 @@ async function main() {
     for (const c of children) c.kill('SIGTERM');
     await judge0.close();
     await youtube.close();
-    await pg.stop().catch(() => undefined);
     rmSync(dir, { recursive: true, force: true });
     process.exit(0);
   };

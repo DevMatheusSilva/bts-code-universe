@@ -8,7 +8,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
 }
 
 enum Difficulty {
@@ -33,21 +33,21 @@ enum ProgressStatus {
 }
 
 model User {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String   @id @default(uuid())
   displayName String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  submissions   Submission[]
-  progress      UserChallengeProgress[]
-  achievements  UserAchievement[]
-  drafts        CodeDraft[]
-  favorites     MusicFavorite[]
-  musicHistory  MusicHistory[]
+  submissions  Submission[]
+  progress     UserChallengeProgress[]
+  achievements UserAchievement[]
+  drafts       CodeDraft[]
+  favorites    MusicFavorite[]
+  musicHistory MusicHistory[]
 }
 
 model LearningLevel {
-  id              String @id @default(uuid()) @db.Uuid
+  id              String @id @default(uuid())
   slug            String @unique
   name            String
   description     String
@@ -58,44 +58,48 @@ model LearningLevel {
 }
 
 model Challenge {
-  id                 String     @id @default(uuid()) @db.Uuid
+  id                  String     @id @default(uuid())
   /// Número global estável (1..100), usado para ordenação e referência humana.
-  number             Int        @unique
-  slug               String     @unique
-  title              String
+  number              Int        @unique
+  slug                String     @unique
+  title               String
   /// Narrativa ficcional (BTS), separada da especificação formal (PRD §6.2).
-  story              String
+  story               String
   /// Especificação técnica do problema.
-  description        String
-  difficulty         Difficulty
-  primaryTopic       String
-  secondaryTopics    String[]
-  learningLevelId    String     @db.Uuid
-  order              Int
-  inputDescription   String
-  outputDescription  String
-  constraints        String[]
-  learningObjectives String[]
+  description         String
+  difficulty          Difficulty
+  primaryTopic        String
+  /// Listas ficam em Json: o SQLite não tem colunas de lista. string[].
+  secondaryTopics     Json
+  learningLevelId     String
+  order               Int
+  inputDescription    String
+  outputDescription   String
+  /// string[].
+  constraints         Json
+  /// string[].
+  learningObjectives  Json
   /// Exemplos públicos com explicações: [{ input, output, explanation }].
-  examples           Json
+  examples            Json
   /// Dicas progressivas: string[].
-  hints              Json
+  hints               Json
   /// Assinatura da função: { name, params: [{ name, type }], returnType, comparator }.
-  signature          Json
+  signature           Json
   /// Código inicial por linguagem: { python: "..." }.
-  starterCode        Json
+  starterCode         Json
   /// PRIVADO. Soluções de referência por linguagem. Nunca retornar pela API pública.
-  referenceSolution  Json
+  referenceSolution   Json
   solutionExplanation String
-  timeComplexity     String
-  spaceComplexity    String
-  supportedLanguages String[]
+  timeComplexity      String
+  spaceComplexity     String
+  /// string[].
+  supportedLanguages  Json
   /// Limite de CPU por teste, em segundos, aplicado pelo harness.
-  timeLimitSeconds   Float      @default(2)
+  timeLimitSeconds    Float      @default(2)
   /// Hash do conteúdo de origem, para seeds idempotentes.
-  contentHash        String
-  createdAt          DateTime   @default(now())
-  updatedAt          DateTime   @updatedAt
+  contentHash         String
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
 
   learningLevel LearningLevel           @relation(fields: [learningLevelId], references: [id])
   testCases     TestCase[]
@@ -109,8 +113,8 @@ model Challenge {
 }
 
 model TestCase {
-  id             String  @id @default(uuid()) @db.Uuid
-  challengeId    String  @db.Uuid
+  id             String  @id @default(uuid())
+  challengeId    String
   /// Argumentos da função, serializados em JSON: { "nums": [1,2], "target": 3 }.
   input          Json
   expectedOutput Json
@@ -125,9 +129,9 @@ model TestCase {
 }
 
 model Submission {
-  id              String           @id @default(uuid()) @db.Uuid
-  userId          String           @db.Uuid
-  challengeId     String           @db.Uuid
+  id              String           @id @default(uuid())
+  userId          String
+  challengeId     String
   language        String
   sourceCode      String
   status          SubmissionStatus
@@ -147,17 +151,18 @@ model Submission {
 }
 
 model UserChallengeProgress {
-  id                        String         @id @default(uuid()) @db.Uuid
-  userId                    String         @db.Uuid
-  challengeId               String         @db.Uuid
+  id                        String         @id @default(uuid())
+  userId                    String
+  challengeId               String
   status                    ProgressStatus @default(in_progress)
   attempts                  Int            @default(0)
   /// Houve submissão reprovada antes da primeira aprovação (conquista "Debugging Queen").
   failedBeforeAccepted      Boolean        @default(false)
-  /// Índices das dicas já vistas.
-  viewedHints               Int[]          @default([])
+  /// Índices das dicas já vistas: number[]. Sem default no banco: o Prisma gera `DEFAULT []`, que o SQLite
+  /// lê como identificador e grava "" (quem cria a linha passa []).
+  viewedHints               Json
   completedAt               DateTime?
-  firstAcceptedSubmissionId String?        @unique @db.Uuid
+  firstAcceptedSubmissionId String?        @unique
   lastAttemptAt             DateTime?
   createdAt                 DateTime       @default(now())
   updatedAt                 DateTime       @updatedAt
@@ -171,9 +176,9 @@ model UserChallengeProgress {
 
 /// Rascunhos de código persistidos no backend (PRD §16).
 model CodeDraft {
-  id          String   @id @default(uuid()) @db.Uuid
-  userId      String   @db.Uuid
-  challengeId String   @db.Uuid
+  id          String   @id @default(uuid())
+  userId      String
+  challengeId String
   language    String
   sourceCode  String
   updatedAt   DateTime @updatedAt
@@ -185,7 +190,7 @@ model CodeDraft {
 }
 
 model Achievement {
-  id          String @id @default(uuid()) @db.Uuid
+  id          String @id @default(uuid())
   slug        String @unique
   name        String
   description String
@@ -198,9 +203,9 @@ model Achievement {
 }
 
 model UserAchievement {
-  id            String   @id @default(uuid()) @db.Uuid
-  userId        String   @db.Uuid
-  achievementId String   @db.Uuid
+  id            String   @id @default(uuid())
+  userId        String
+  achievementId String
   unlockedAt    DateTime @default(now())
 
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -210,8 +215,8 @@ model UserAchievement {
 }
 
 model MusicFavorite {
-  id             String   @id @default(uuid()) @db.Uuid
-  userId         String   @db.Uuid
+  id             String   @id @default(uuid())
+  userId         String
   youtubeVideoId String
   title          String
   thumbnailUrl   String
@@ -224,8 +229,8 @@ model MusicFavorite {
 }
 
 model MusicHistory {
-  id             String   @id @default(uuid()) @db.Uuid
-  userId         String   @db.Uuid
+  id             String   @id @default(uuid())
+  userId         String
   youtubeVideoId String
   title          String
   channelTitle   String   @default("")

@@ -11,7 +11,6 @@
     "dev": "pnpm build:packages && pnpm --parallel --filter @bts/api --filter @bts/web dev",
     "dev:api": "pnpm build:packages && pnpm --filter @bts/api dev",
     "dev:web": "pnpm --filter @bts/shared build && pnpm --filter @bts/web dev",
-    "dev:db": "pnpm --filter @bts/api db:embedded",
     "db:migrate": "pnpm --filter @bts/api db:migrate",
     "db:seed": "pnpm --filter @bts/api db:seed",
     "build": "pnpm -r build",

@@ -19,7 +19,7 @@ export class HealthService {
   async check(): Promise<HealthResponse> {
     const database: HealthCheck = (await this.prisma.isHealthy())
       ? { name: 'database', status: 'up' }
-      : { name: 'database', status: 'down', detail: 'Não foi possível conectar ao PostgreSQL.' };
+      : { name: 'database', status: 'down', detail: 'Não foi possível abrir o banco de dados.' };
 
     // Execução (WASI ou Judge0, ainda com o nome legado "judge0" até a Fase F). Opcional: não degrada a API.
     const judge0: HealthCheck = { name: 'judge0', ...(await this.execution.health()) };

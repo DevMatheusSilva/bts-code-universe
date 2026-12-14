@@ -25,7 +25,7 @@ passados em situações absurdas envolvendo os sete integrantes do BTS.
 ## Estrutura
 
 ```
-apps/api              NestJS + Prisma + PostgreSQL (REST em /api, Swagger em /api/docs)
+apps/api              NestJS + Prisma + SQLite (REST em /api, Swagger em /api/docs)
 apps/web              React + Vite + Tailwind
 packages/shared       Contratos públicos (tipos/constantes) — seguro para o navegador
 packages/challenges   Desafios, harness Python, avaliação e validador — PRIVADO, só backend/ferramentas
@@ -35,7 +35,6 @@ docker/               Dockerfiles, nginx e configuração do Judge0
 ## Pré-requisitos
 
 - Node.js ≥ 24 (recomendado 26 LTS) e pnpm ≥ 10 (`corepack enable`)
-- Docker + Docker Compose (banco)
 - Python 3.8 — apenas para regenerar os testes ocultos (`pnpm challenges:build-tests`)
 
 A execução de código não precisa de nada instalado: o `pnpm build:packages` baixa uma vez o Python 3.14
@@ -47,25 +46,21 @@ compilado para WebAssembly (~45 MB, versão fixa e conferida por SHA-256), que r
 cp .env.example .env
 pnpm install
 
-# Banco (Docker)
-docker compose up -d db
-pnpm db:migrate        # aplica as migrations
+pnpm db:migrate        # cria o banco SQLite em .data/bts.db e aplica as migrations
 pnpm build:packages    # bundle de conteúdo dos desafios (usado pelo seed) + Python WASI
 pnpm db:seed           # aprendiz padrão + níveis + desafios (idempotente)
 
 pnpm dev               # API em http://localhost:3000/api · Web em http://localhost:5173
 ```
 
-**Sem Docker?** `pnpm dev:db` sobe um PostgreSQL embarcado (dados em `.data/postgres`) na porta 5432.
-
-**Tudo em containers:** `docker compose --profile app --profile judge0 up -d --build` → web em http://localhost:8080.
+O banco é um arquivo SQLite (`.data/bts.db`, fora do git): não há servidor de banco para subir.
 
 ## Scripts
 
 | Comando | O que faz |
 |---|---|
 | `pnpm dev` | Compila os pacotes e sobe API + web em modo watch |
-| `pnpm test` | Todos os testes (inclui integração com PostgreSQL real embarcado e harness em Python 3.8) |
+| `pnpm test` | Todos os testes (inclui integração com SQLite real e o harness no Python WASI) |
 | `pnpm typecheck` | Checagem de tipos de todo o monorepo |
 | `pnpm build` | Build de produção |
 | `pnpm challenges:validate` | Valida o banco de desafios executando as soluções pelo harness e runtime de produção (Python WASI) |

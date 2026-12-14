@@ -46,8 +46,8 @@ export class SearchUsageService {
     if (this.limit <= 0) return false;
     const day = quotaDay(now);
     const rows = await this.prisma.$queryRaw<{ count: number }[]>`
-      INSERT INTO "YoutubeSearchUsage" ("day", "count", "updatedAt") VALUES (${day}, 1, NOW())
-      ON CONFLICT ("day") DO UPDATE SET "count" = "YoutubeSearchUsage"."count" + 1, "updatedAt" = NOW()
+      INSERT INTO "YoutubeSearchUsage" ("day", "count", "updatedAt") VALUES (${day}, 1, ${now})
+      ON CONFLICT ("day") DO UPDATE SET "count" = "YoutubeSearchUsage"."count" + 1, "updatedAt" = ${now}
       WHERE "YoutubeSearchUsage"."count" < ${this.limit}
       RETURNING "count"`;
     return rows.length > 0;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateEnv } from './env';
 
-const base = { DATABASE_URL: 'postgresql://u:p@localhost:5432/db' };
+const base = { DATABASE_URL: 'file:./test.db' };
 
 describe('validateEnv', () => {
   it('aplica padrões e aceita integrações opcionais ausentes', () => {

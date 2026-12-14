@@ -69,7 +69,7 @@ export class ChallengesService {
     const hints = row.hints as string[];
     const signature = row.signature as unknown as SignatureView & { comparator?: string };
     const starter = row.starterCode as Partial<Record<Language, string>>;
-    const languages = row.supportedLanguages.filter(isLanguage);
+    const languages = (row.supportedLanguages as string[]).filter(isLanguage);
     const completed = progress?.status === 'completed';
     const linkTo = (number: number) => {
       const n = neighbors.find((c) => c.number === number);
@@ -89,15 +89,15 @@ export class ChallengesService {
       statement: row.description,
       inputDescription: row.inputDescription,
       outputDescription: row.outputDescription,
-      constraints: row.constraints,
-      learningObjectives: row.learningObjectives,
+      constraints: row.constraints as string[],
+      learningObjectives: row.learningObjectives as string[],
       examples: row.examples as unknown as ChallengeExample[],
       signature: { functionName: signature.functionName, params: signature.params, returnType: signature.returnType },
       languages,
       starterCode: Object.fromEntries(languages.map((l) => [l, starter[l] ?? ''])),
       timeLimitSeconds: row.timeLimitSeconds,
       hintCount: hints.length,
-      revealedHints: (progress?.viewedHints ?? [])
+      revealedHints: ((progress?.viewedHints ?? []) as number[])
         .filter((i) => i >= 0 && i < hints.length)
         .sort((a, b) => a - b)
         .map((index) => ({ index, text: hints[index]! })),
@@ -125,14 +125,14 @@ export class ChallengesService {
       where: { userId_challengeId: { userId, challengeId: row.id } },
       select: { viewedHints: true },
     });
-    const viewed = new Set(progress.viewedHints);
+    const viewed = new Set(progress.viewedHints as number[]);
     if (!viewed.has(index)) {
       for (let i = 0; i < index; i++) {
         if (!viewed.has(i)) throw new BadRequestException(`Veja a dica ${i + 1} antes da dica ${index + 1}.`);
       }
       await this.prisma.userChallengeProgress.update({
         where: { userId_challengeId: { userId, challengeId: row.id } },
-        data: { viewedHints: { push: index } },
+        data: { viewedHints: [...viewed, index] },
       });
     }
     return { index, text: hints[index]! };

@@ -576,3 +576,37 @@ continua selecionável (`EXECUTION_PROVIDER=judge0`) até a Fase F.
   `..` e hardlink não saem das pastas liberadas. Como root, a execução fica desligada, porque a stdlib
   só-leitura (permissão de arquivo) não protegeria nada. Se o app passar a executar código de outras pessoas:
   wasmtime com pastas só-leitura de verdade, num processo separado sem privilégios.
+
+## Fase C (desktop) — SQLite no lugar do PostgreSQL (2026-12-14)
+
+O banco virou um arquivo SQLite (`DATABASE_URL=file:../../.data/bts.db`, relativo a `apps/api`). Não há
+mais servidor de banco: o Postgres do Docker e o `embedded-postgres` saíram.
+
+### O que mudou
+- **Schema**: provider `sqlite`, sem `@db.Uuid`. As listas escalares (`secondaryTopics`, `constraints`,
+  `learningObjectives`, `supportedLanguages`, `viewedHints`) viraram `Json`, porque o SQLite não tem colunas
+  de lista. `enum` e `Json` funcionam no SQLite do Prisma 7.
+- **Migrations**: as 3 de Postgres deram lugar a uma inicial de SQLite (`20261214200000_init`).
+- **`viewedHints` sem default no banco**: o Prisma gera `DEFAULT []`, que o SQLite lê como identificador
+  entre colchetes e grava `""`, o que quebraria a leitura do JSON. Quem cria o progresso passa `[]`.
+- **Código**: o `push` das dicas virou leitura e escrita da lista; o `createMany({ skipDuplicates })` das
+  conquistas virou `upsert` por conquista; o SQL cru do limite do YouTube usa a data como parâmetro em vez
+  de `NOW()` (o `INSERT … ON CONFLICT … RETURNING` funciona igual no SQLite e mantém a reserva atômica).
+- **Adapter**: `@prisma/adapter-better-sqlite3`, com override para o **better-sqlite3 13.2.0**. O 12.x que o
+  adapter pede abortava o processo de teste no Node 24 (`Assertion failed: (env) != nullptr` no destrutor
+  de `Statement`), corrigido na 13.0.2. A 13 também é N-API: o binário independe da versão do Node que o
+  app desktop embutir, e vem pré-compilado no pacote.
+- **Testes e E2E**: banco SQLite descartável num arquivo temporário, com as migrations reais.
+- **Dados da usuária**: o conteúdo do Postgres de desenvolvimento (chave do YouTube, contador do dia,
+  favorito, histórico, rascunho e progresso) foi copiado para o SQLite novo. O Postgres não foi apagado.
+
+### Verificação
+| Verificação | Resultado |
+|---|---|
+| Testes da API | 194/194 no SQLite (dicas, limite diário com pesquisas simultâneas, conquistas, progresso) |
+| App rodando | banco `up`; chave do YouTube, favorito e desafio iniciado preservados |
+
+### Pendências
+- O `docker-compose.yml` ainda aponta a API para o Postgres. Ele sai inteiro na Fase F, junto com o Judge0.
+- Na Fase D, a API precisa aplicar as migrations sozinha na inicialização: no app instalado não há o CLI
+  do Prisma.

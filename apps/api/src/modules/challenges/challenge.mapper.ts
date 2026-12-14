@@ -107,7 +107,7 @@ export function toSummary(row: SummaryRow, progress?: ProgressRow | null): Chall
     title: row.title,
     difficulty: row.difficulty,
     primaryTopic: topicRef(row.primaryTopic),
-    secondaryTopics: row.secondaryTopics.map(topicRef),
+    secondaryTopics: (row.secondaryTopics as string[]).map(topicRef),
     level: levelRef(row.learningLevel),
     order: row.order,
     summary: plainSummary(row.description),

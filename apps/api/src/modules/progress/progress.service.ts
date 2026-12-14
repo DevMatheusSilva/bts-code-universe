@@ -141,7 +141,7 @@ export class ProgressService {
     await this.prisma.userChallengeProgress.upsert({
       where: { userId_challengeId: { userId, challengeId } },
       update: {},
-      create: { userId, challengeId, status: 'in_progress' },
+      create: { userId, challengeId, status: 'in_progress', viewedHints: [] },
     });
   }
 }
