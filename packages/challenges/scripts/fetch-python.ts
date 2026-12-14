@@ -5,10 +5,10 @@
  * conseguiria alterá-la.
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
-import { WASI_PYTHON_DIR } from '../src/wasi.js';
+import { chmodTree, protectStdlib, WASI_PYTHON_DIR } from '../src/wasi.js';
 
 const VERSION = '3.14.9';
 const URL = `https://github.com/brettcannon/cpython-wasi-build/releases/download/v${VERSION}/python-${VERSION}-wasi_sdk-24.zip`;
@@ -48,19 +48,6 @@ function extractZip(zip: Buffer, dest: string): number {
   return count;
 }
 
-function setWritable(path: string, writable: boolean): void {
-  for (const entry of readdirSync(path, { withFileTypes: true })) {
-    const child = join(path, entry.name);
-    if (entry.isDirectory()) {
-      if (writable) chmodSync(child, 0o755);
-      setWritable(child, writable);
-      if (!writable) chmodSync(child, 0o555);
-    } else {
-      chmodSync(child, writable ? 0o644 : 0o444);
-    }
-  }
-}
-
 async function main(): Promise<void> {
   const versionFile = join(WASI_PYTHON_DIR, 'VERSION');
   if (existsSync(versionFile) && readFileSync(versionFile, 'utf8').trim() === VERSION) return;
@@ -73,13 +60,12 @@ async function main(): Promise<void> {
   if (hash !== SHA256) throw new Error(`SHA-256 inesperado para ${URL}: ${hash}`);
 
   if (existsSync(WASI_PYTHON_DIR)) {
-    setWritable(WASI_PYTHON_DIR, true);
+    chmodTree(WASI_PYTHON_DIR, true);
     rmSync(WASI_PYTHON_DIR, { recursive: true, force: true });
   }
   extractZip(zip, WASI_PYTHON_DIR);
   if (!statSync(join(WASI_PYTHON_DIR, 'python.wasm')).isFile()) throw new Error('python.wasm ausente no pacote');
-  setWritable(join(WASI_PYTHON_DIR, 'lib'), false);
-  chmodSync(join(WASI_PYTHON_DIR, 'lib'), 0o555);
+  protectStdlib(WASI_PYTHON_DIR);
   writeFileSync(versionFile, `${VERSION}\n`);
   console.log(`Python ${VERSION} (WASI) pronto em ${WASI_PYTHON_DIR}`);
 }

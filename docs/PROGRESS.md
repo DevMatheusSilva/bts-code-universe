@@ -609,4 +609,47 @@ mais servidor de banco: o Postgres do Docker e o `embedded-postgres` saíram.
 ### Pendências
 - O `docker-compose.yml` ainda aponta a API para o Postgres. Ele sai inteiro na Fase F, junto com o Judge0.
 - Na Fase D, a API precisa aplicar as migrations sozinha na inicialização: no app instalado não há o CLI
-  do Prisma.
+  do Prisma. (Feito na Fase D.)
+
+## Fase D (desktop) — API autocontida como sidecar (2026-12-14)
+
+A API agora prepara o próprio banco e pode ser empacotada numa pasta que roda só com o `node`.
+
+### O que mudou
+- **Inicialização** (`main.ts`): antes de ouvir, a API aplica as migrations pendentes e roda o seed
+  (idempotente). Vale para o dev também: `pnpm dev` basta, sem `db:migrate` nem `db:seed`.
+- **Migrações sem o CLI do Prisma** (`src/prisma/migrate.ts`, com `node:sqlite`): aplica cada
+  `migration.sql` numa transação e registra em `_prisma_migrations` no formato do Prisma (o
+  `prisma migrate status` reconhece o banco). Chaves estrangeiras ficam desligadas durante a migração e são
+  conferidas antes do commit, porque o Prisma redefine tabelas no SQLite com DROP + RENAME, e com elas ligadas
+  o `ON DELETE CASCADE` apagaria o progresso. Antes de migrar um banco com dados, guarda uma cópia
+  (`bts.db.antes-da-migration.bak`).
+- **Seed** movido para `src/prisma/seed/` (entra no build); `prisma/seed.ts` só chama ele.
+- **Rede**: a API escuta só em `127.0.0.1` (`API_HOST`). `EXIT_ON_STDIN_END=true` faz a API sair quando o
+  stdin fecha: o app desktop segura esse pipe, então a API não fica órfã se o app cair.
+- **Stdlib só-leitura refeita a cada partida** (~5 ms): instaladores podem não preservar permissões.
+- **`build:sidecar`** (`apps/api/scripts/build-sidecar.ts`): esbuild junta o `dist/` do Nest e as dependências
+  em `sidecar/main.cjs`. Ficam de fora só o `better-sqlite3` (binário win32-x64 e o da máquina), o conteúdo
+  dos desafios, o runner, o Python WASI e as migrations. Os arquivos nossos continuam achando esses vizinhos
+  como no pacote de origem. O script termina subindo o sidecar num banco novo e conferindo banco, 100
+  desafios, Python e a saída ao fechar o stdin; se algo falhar, o build falha.
+- **E2E**: o stack não roda mais migrate e seed à parte (a API faz), e espera a API responder antes de subir
+  o Vite.
+
+### Verificação
+| Verificação | Resultado |
+|---|---|
+| Testes | shared 23, web 52, challenges 52, API 197 (3 novos do migrador, um deles conferido desligando a proteção) |
+| E2E (Playwright) | 4/4 |
+| Banco migrado pela API | `prisma migrate status`: "Database schema is up to date!" |
+| Sidecar | 76 MB, 573 arquivos; pronto em 2,3 s num banco novo e 0,8 s depois; submissão com laço infinito vira TLE; CORS aceita `http://tauri.localhost` |
+| Dev | banco existente intacto; escuta só em 127.0.0.1 |
+
+### Pendências (só dá para conferir no Windows)
+- No Windows, o atributo só-leitura protege os arquivos da stdlib, mas não impede criar arquivos novos nas
+  pastas. Também falta ver se o desinstalador remove arquivos só-leitura.
+- Conferir no Windows os caminhos (`DATABASE_URL=file:C:\…`), o worker com pilha de 16 MB e o `node.exe`.
+- O conteúdo dos desafios vai dentro do app, incluindo os testes ocultos e as soluções de referência: quem
+  abrir a pasta de instalação consegue ler. É inevitável num app offline.
+- O duplo de teste do Judge0 usa `python3.8` por padrão; nesta máquina os testes rodam com
+  `PYTHON_BIN=python3.14`. Ele sai na Fase F.

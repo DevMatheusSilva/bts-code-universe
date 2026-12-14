@@ -11,8 +11,10 @@ coverage/
 apps/api/src/generated/
 # Runtime Python WASI baixado pelo build de @bts/challenges (scripts/fetch-python.ts)
 packages/challenges/python-wasi/
-# Embedded PostgreSQL data (sandbox/dev only)
+# Banco SQLite de desenvolvimento
 .data/
+# API empacotada para o app desktop (pnpm --filter @bts/api build:sidecar)
+apps/api/sidecar/
 # Playwright
 playwright-report/
 test-results/

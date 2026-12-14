@@ -1,12 +1,12 @@
 /**
  * Sobe a stack completa para os testes E2E (Playwright), isolada do banco de desenvolvimento:
- *   SQLite descartável → migrations → seed → duplos de teste do Judge0 e do YouTube →
- *   API (build real) → Vite.
+ *   SQLite descartável → duplos de teste do Judge0 e do YouTube → API (build real, que aplica as migrations
+ *   e o seed ao iniciar, como no app desktop) → Vite.
  *
  * ⚠️ O Judge0 aqui é o DUPLO DE TESTE (sem sandbox), para máquinas sem Docker. Para validar com o
  * Judge0 real, rode a API normalmente com JUDGE0_BASE_URL apontando para ele.
  */
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -24,8 +24,6 @@ async function main() {
   const databaseUrl = `file:${join(dir, 'e2e.db')}`;
 
   const env = { ...process.env, DATABASE_URL: databaseUrl, NODE_ENV: 'development' as const };
-  execFileSync('pnpm', ['exec', 'prisma', 'migrate', 'deploy'], { cwd: apiRoot, env, stdio: 'inherit' });
-  execFileSync('pnpm', ['exec', 'tsx', 'prisma/seed.ts'], { cwd: apiRoot, env, stdio: 'inherit' });
 
   const judge0 = await startFakeJudge0(0);
   console.log(`[e2e] duplo de teste do Judge0 em ${judge0.url}`);
@@ -47,6 +45,12 @@ async function main() {
         YOUTUBE_OEMBED_URL: youtube.oembedUrl,
       },
     }),
+  );
+  // A API migra, faz o seed e aquece o motor antes de ouvir: o Vite (que o Playwright espera) só sobe depois.
+  while (!(await fetch(`http://127.0.0.1:${API_PORT}/api/health`).then((r) => r.ok, () => false))) {
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  children.push(
     spawn('pnpm', ['exec', 'vite', '--port', String(WEB_PORT), '--strictPort'], {
       cwd: webRoot,
       stdio: 'inherit',

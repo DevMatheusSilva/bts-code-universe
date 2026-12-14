@@ -13,6 +13,10 @@ const optionalString = z
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  /** Só a própria máquina por padrão: no app desktop, ninguém na rede deve alcançar a API. */
+  API_HOST: z.string().default('127.0.0.1'),
+  /** Sidecar do app desktop: encerra a API quando o stdin (pipe do processo pai) fecha. */
+  EXIT_ON_STDIN_END: z.stringbool().default(false),
   /** Banco SQLite. Caminho relativo à pasta apps/api (onde a API, o Prisma e o seed rodam). */
   DATABASE_URL: z.string().startsWith('file:', { message: 'DATABASE_URL deve ser um SQLite no formato file:caminho/do/banco.db' }),
   FRONTEND_URL: z.string().url().default('http://localhost:5173'),

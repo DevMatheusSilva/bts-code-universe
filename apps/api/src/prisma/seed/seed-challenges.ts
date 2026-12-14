@@ -1,7 +1,7 @@
 import { pythonStarterCode, type ChallengeSpec } from '@bts/challenges';
 import { readContentBundle, type BundledChallenge, type ContentBundle } from '@bts/challenges/content';
 import { LEVELS } from '@bts/shared';
-import { Prisma, type PrismaClient } from '../src/generated/prisma/client';
+import { Prisma, type PrismaClient } from '../../generated/prisma/client';
 
 /** Conteúdo já validado pelo schema Zod: seguro como JSON. */
 const json = (value: unknown) => value as Prisma.InputJsonValue;

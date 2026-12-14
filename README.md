@@ -46,14 +46,12 @@ compilado para WebAssembly (~45 MB, versão fixa e conferida por SHA-256), que r
 cp .env.example .env
 pnpm install
 
-pnpm db:migrate        # cria o banco SQLite em .data/bts.db e aplica as migrations
-pnpm build:packages    # bundle de conteúdo dos desafios (usado pelo seed) + Python WASI
-pnpm db:seed           # aprendiz padrão + níveis + desafios (idempotente)
-
 pnpm dev               # API em http://localhost:3000/api · Web em http://localhost:5173
 ```
 
-O banco é um arquivo SQLite (`.data/bts.db`, fora do git): não há servidor de banco para subir.
+O banco é um arquivo SQLite (`.data/bts.db`, fora do git): não há servidor de banco para subir. Ao iniciar, a
+API cria o banco, aplica as migrations pendentes e atualiza o conteúdo (níveis, conquistas e desafios), sem
+mexer no progresso. `pnpm db:migrate` só é preciso para criar uma migration nova depois de mudar o schema.
 
 ## Scripts
 
@@ -63,9 +61,10 @@ O banco é um arquivo SQLite (`.data/bts.db`, fora do git): não há servidor de
 | `pnpm test` | Todos os testes (inclui integração com SQLite real e o harness no Python WASI) |
 | `pnpm typecheck` | Checagem de tipos de todo o monorepo |
 | `pnpm build` | Build de produção |
+| `pnpm --filter @bts/api build:sidecar` | API autocontida para o app desktop em `apps/api/sidecar/` (um arquivo + Python + migrations), conferida subindo num banco novo |
 | `pnpm challenges:validate` | Valida o banco de desafios executando as soluções pelo harness e runtime de produção (Python WASI) |
 | `pnpm judge0:check` | Verifica o Judge0 configurado de verdade (limites, rede, todas as referências). `--record` grava respostas para os testes |
-| `pnpm e2e` | Jornada E2E no navegador (Playwright): sobe banco descartável, API real, web e o **duplo de teste** do Judge0 |
+| `pnpm e2e` | Jornada E2E no navegador (Playwright): sobe banco descartável, API real, web e o **duplo de teste** do Judge0 (que roda o código com `PYTHON_BIN`, padrão `python3.8`) |
 | `pnpm challenges:build-tests` | Gera os testes ocultos a partir dos geradores (referência × força-bruta) |
 
 ## Variáveis de ambiente

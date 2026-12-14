@@ -7,7 +7,7 @@
  * Basta para a aprendiz rodando o próprio código no próprio computador; se o app passar a executar código de
  * outras pessoas, trocar por wasmtime com pastas só-leitura de verdade, num processo separado sem privilégios.
  */
-import { closeSync, existsSync, fstatSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, fstatSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +34,25 @@ export interface WasiLimits {
 export function wasiPythonVersion(dir = WASI_PYTHON_DIR): string | null {
   const file = join(dir, 'VERSION');
   return existsSync(file) && existsSync(join(dir, 'python.wasm')) ? readFileSync(file, 'utf8').trim() : null;
+}
+
+/** Aplica permissões a uma árvore: só-leitura (arquivos 444, pastas 555) ou gravável (644/755). */
+export function chmodTree(path: string, writable: boolean): void {
+  if (writable) chmodSync(path, 0o755);
+  for (const entry of readdirSync(path, { withFileTypes: true })) {
+    const child = join(path, entry.name);
+    if (entry.isDirectory()) chmodTree(child, writable);
+    else chmodSync(child, writable ? 0o644 : 0o444);
+  }
+  if (!writable) chmodSync(path, 0o555);
+}
+
+/**
+ * Deixa a stdlib só-leitura no disco (o node:wasi não tem pasta só-leitura). Refeito a cada inicialização (~5 ms)
+ * porque um instalador pode não preservar as permissões.
+ */
+export function protectStdlib(dir = WASI_PYTHON_DIR): void {
+  chmodTree(join(dir, 'lib'), false);
 }
 
 /** Reescreve o limite máximo da memória linear (seção 5 do binário), em páginas de 64 KiB. */

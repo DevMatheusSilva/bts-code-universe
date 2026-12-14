@@ -1,6 +1,6 @@
-import { ACHIEVEMENT_CATALOG } from '../src/modules/achievements/achievement-catalog';
-import { criteriaSchema } from '../src/modules/achievements/achievement-rules';
-import type { Prisma, PrismaClient } from '../src/generated/prisma/client';
+import { ACHIEVEMENT_CATALOG } from '../../modules/achievements/achievement-catalog';
+import { criteriaSchema } from '../../modules/achievements/achievement-rules';
+import type { Prisma, PrismaClient } from '../../generated/prisma/client';
 
 /** Sincroniza o catálogo de conquistas (idempotente; recusa critérios inválidos antes de gravar). */
 export async function seedAchievements(prisma: PrismaClient): Promise<number> {

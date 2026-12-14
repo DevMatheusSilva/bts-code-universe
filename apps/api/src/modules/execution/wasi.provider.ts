@@ -1,5 +1,5 @@
 import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
-import { runWasiPython, WASI_PYTHON_DIR, wasiPythonVersion, type ExecutionOutcome } from '@bts/challenges';
+import { protectStdlib, runWasiPython, WASI_PYTHON_DIR, wasiPythonVersion, type ExecutionOutcome } from '@bts/challenges';
 import type { Language } from '@bts/shared';
 import { AppConfigService } from '../../config/app-config.service';
 import { limitsFor, type ExecutionJob, type ExecutionProvider, type ProviderHealth } from './execution-provider';
@@ -34,6 +34,7 @@ export class WasiProvider implements ExecutionProvider, OnApplicationBootstrap, 
 
   onApplicationBootstrap(): void {
     if (this.config.get('EXECUTION_PROVIDER') !== 'wasi' || !this.isConfigured() || RUNNING_AS_ROOT) return;
+    protectStdlib(this.dir);
     const limits = limitsFor(1);
     this.warmUp = runWasiPython({ source: 'pass\n', stdin: '', marker: '' }, { testTimeMs: 30_000, wallTimeMs: 30_000, memoryMb: limits.memoryKb / 1024 }, this.dir)
       .then((o) => (o.kind === 'finished' ? null : `O Python (WebAssembly) não iniciou: ${o.kind === 'provider_error' ? o.message : o.kind}`))
