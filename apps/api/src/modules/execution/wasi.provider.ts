@@ -46,7 +46,13 @@ export class WasiProvider implements ExecutionProvider, OnApplicationBootstrap, 
     }
     const limits = limitsFor(1);
     this.warmUp = runWasiPython({ source: 'pass\n', stdin: '', marker: '' }, { testTimeMs: 30_000, wallTimeMs: 30_000, memoryMb: limits.memoryKb / 1024 }, this.dir)
-      .then((o) => (o.kind === 'finished' ? null : `O Python (WebAssembly) não iniciou: ${o.kind === 'provider_error' ? o.message : o.kind}`))
+      .then((o) => {
+        if (o.kind === 'finished') return null;
+        // O fim do stderr traz o motivo real (ex.: "Fatal Python error: ..."); sem ele o log só diria "crashed".
+        if (o.kind === 'provider_error') return `O Python (WebAssembly) não iniciou: ${o.message}`;
+        const reason = [o.kind === 'crashed' ? o.message : o.kind, o.stderr.trim().split('\n').slice(-5).join('\n')].filter(Boolean).join('\n');
+        return `O Python (WebAssembly) não iniciou: ${reason}`;
+      })
       .catch((err: Error) => `O Python (WebAssembly) não iniciou: ${err.message}`);
     void this.warmUp.then((failure) => failure && this.logger.error(failure));
   }

@@ -29,6 +29,24 @@ describe('runtime Python WASI', () => {
   });
 });
 
+describe('fd_readdir em JS (o node:wasi não implementa no Windows)', () => {
+  it('importa a stdlib, lista pastas grandes e mantém o sandbox', async () => {
+    process.env.BTS_WASI_READDIR_SHIM = '1'; // o worker copia o ambiente ao ser criado
+    try {
+      const imports = await solve('import sys, heapq, collections, functools, json\nreturn n + sys.version_info.minor - 13');
+      expect(imports.result.status).toBe('accepted');
+      // A stdlib tem centenas de entradas: a listagem vem em várias partes (cookie).
+      const listed = await solve('import os\nnames = os.listdir("/lib/python3.14")\nreturn 2 if "os.py" in names and "encodings" in names and len(names) == len(set(names)) > 100 else 0');
+      expect(listed.result.status).toBe('accepted');
+      const dirs = await solve('import os\nreturn 2 if [e.name for e in os.scandir("/lib/python3.14") if e.name == "json" and e.is_dir()] else 0');
+      expect(dirs.result.status).toBe('accepted');
+      expect((await solve('import os\nreturn len(os.listdir("/app/../.."))')).message).toContain('PermissionError');
+    } finally {
+      delete process.env.BTS_WASI_READDIR_SHIM;
+    }
+  });
+});
+
 describe('isolamento do sandbox', () => {
   it('sem rede', async () => {
     const { result } = await solve('import socket\nsocket.create_connection(("1.1.1.1", 80), timeout=1)\nreturn 2');
