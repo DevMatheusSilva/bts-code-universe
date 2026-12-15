@@ -7,7 +7,7 @@
  * Basta para a aprendiz rodando o próprio código no próprio computador; se o app passar a executar código de
  * outras pessoas, trocar por wasmtime com pastas só-leitura de verdade, num processo separado sem privilégios.
  */
-import { chmodSync, closeSync, existsSync, fstatSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, cpSync, existsSync, fstatSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,10 +49,29 @@ export function chmodTree(path: string, writable: boolean): void {
 
 /**
  * Deixa a stdlib só-leitura no disco (o node:wasi não tem pasta só-leitura). Refeito a cada inicialização (~5 ms)
- * porque um instalador pode não preservar as permissões.
+ * porque uma cópia pode não preservar as permissões.
  */
 export function protectStdlib(dir = WASI_PYTHON_DIR): void {
   chmodTree(join(dir, 'lib'), false);
+}
+
+/**
+ * App instalado: copia o runtime para `dest` (se faltar ou for de outra versão), protege a stdlib da cópia e
+ * devolve `dest`. A pasta de instalação nunca é alterada, então instalar, atualizar e desinstalar seguem livres.
+ */
+export function installWasiRuntime(src: string, dest: string): string {
+  const version = wasiPythonVersion(src);
+  if (version && wasiPythonVersion(dest) !== version) {
+    for (const dir of [dest, `${dest}.tmp`]) {
+      if (existsSync(join(dir, 'lib'))) chmodTree(join(dir, 'lib'), true);
+      rmSync(dir, { recursive: true, force: true });
+    }
+    // Cópia completa antes do rename: se o app cair no meio, a próxima abertura recomeça.
+    cpSync(src, `${dest}.tmp`, { recursive: true });
+    renameSync(`${dest}.tmp`, dest);
+  }
+  if (version) protectStdlib(dest);
+  return version ? dest : src;
 }
 
 /** Reescreve o limite máximo da memória linear (seção 5 do binário), em páginas de 64 KiB. */

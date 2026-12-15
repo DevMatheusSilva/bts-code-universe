@@ -18,7 +18,11 @@ async function bootstrap() {
   // (idempotente) entram aqui a cada inicialização.
   const applied = migrate(config.get('DATABASE_URL'));
   if (applied.length) Logger.log(`Migrations aplicadas: ${applied.join(', ')}`, 'Bootstrap');
-  const report = await seed(app.get(PrismaService));
+  const prisma = app.get(PrismaService);
+  // Com WAL, NORMAL não sincroniza o disco a cada commit: uma queda de energia pode perder os últimos segundos
+  // gravados, mas não corrompe o banco.
+  await prisma.$executeRawUnsafe('PRAGMA synchronous = NORMAL');
+  const report = await seed(prisma);
   if (report.created.length || report.updated.length) {
     Logger.log(`Desafios: ${report.created.length} criado(s), ${report.updated.length} atualizado(s)`, 'Bootstrap');
   }

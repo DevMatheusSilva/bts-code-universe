@@ -53,6 +53,24 @@ O banco é um arquivo SQLite (`.data/bts.db`, fora do git): não há servidor de
 API cria o banco, aplica as migrations pendentes e atualiza o conteúdo (níveis, conquistas e desafios), sem
 mexer no progresso. `pnpm db:migrate` só é preciso para criar uma migration nova depois de mudar o schema.
 
+## App desktop (Tauri)
+
+O app desktop (`apps/desktop`, alvo Windows 11) embute a interface, a API e o Python: não precisa de Node,
+Python nem banco instalados. Ao abrir, ele sobe a API numa porta livre só desta máquina, com o banco e o log
+(`api.log`) na pasta de dados do app (`%APPDATA%\com.btscodeuniverse.desktop` no Windows), e a API sai junto
+quando o app fecha ou cai.
+
+Pré-requisitos para gerar: [Rust](https://rustup.rs) e, no Linux, o WebKitGTK 4.1 (`libwebkit2gtk-4.1-dev`).
+
+```bash
+pnpm --filter @bts/desktop prepare:bundle   # web + API empacotada + node embutido (uma vez, e após mudar a API)
+pnpm desktop:dev                            # janela do app com a interface do Vite (recarrega ao editar o web)
+pnpm desktop:build                          # instalador NSIS (gere no Windows)
+```
+
+O `desktop:dev` sobe o próprio Vite: pare o `pnpm dev` antes, porque o Vite não aceita dois servidores do
+mesmo projeto.
+
 ## Scripts
 
 | Comando | O que faz |

@@ -28,6 +28,7 @@ export function migrate(databaseUrl: string, dir = MIGRATIONS_DIR): string[] {
   mkdirSync(dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   try {
+    db.exec('PRAGMA journal_mode = WAL'); // fica gravado no arquivo: commits bem mais baratos (seed, rascunhos)
     db.exec(MIGRATIONS_TABLE);
     const applied = new Set(
       db.prepare('SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL').all().map((r) => r.migration_name),

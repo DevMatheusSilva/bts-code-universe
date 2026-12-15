@@ -1,6 +1,8 @@
 import type { ApiErrorBody } from '@bts/shared';
 
-const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '/api';
+// No app desktop, o shell Tauri injeta a URL da API (porta escolhida a cada abertura) antes da página carregar.
+const injected = (globalThis as { __BTS_API_URL__?: string }).__BTS_API_URL__;
+const BASE_URL = (injected ?? (import.meta.env.VITE_API_URL as string | undefined))?.replace(/\/$/, '') ?? '/api';
 
 /** Erro de API normalizado. `isNetworkError` distingue "servidor fora do ar" de erro de negócio. */
 export class ApiError extends Error {

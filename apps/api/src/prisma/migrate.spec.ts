@@ -28,6 +28,7 @@ describe('migrate (migrations sem o CLI do Prisma)', () => {
     expect(row.checksum).toBe(createHash('sha256').update(sql).digest('hex'));
     expect(row.finished_at).toBeTypeOf('number');
     expect(db.prepare(`SELECT count(*) AS n FROM sqlite_master WHERE name = 'Challenge'`).get()!.n).toBe(1);
+    expect(db.prepare('PRAGMA journal_mode').get()!.journal_mode).toBe('wal');
   });
 
   it('migration com erro é desfeita por inteiro e não fica registrada', () => {

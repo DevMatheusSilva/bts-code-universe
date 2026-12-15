@@ -1,5 +1,5 @@
 import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
-import { protectStdlib, runWasiPython, WASI_PYTHON_DIR, wasiPythonVersion, type ExecutionOutcome } from '@bts/challenges';
+import { installWasiRuntime, protectStdlib, runWasiPython, WASI_PYTHON_DIR, wasiPythonVersion, type ExecutionOutcome } from '@bts/challenges';
 import type { Language } from '@bts/shared';
 import { AppConfigService } from '../../config/app-config.service';
 import { limitsFor, type ExecutionJob, type ExecutionProvider, type ProviderHealth } from './execution-provider';
@@ -16,7 +16,7 @@ const ROOT_REFUSAL = 'A execução de código está desligada porque a API está
 export class WasiProvider implements ExecutionProvider, OnApplicationBootstrap, OnModuleDestroy {
   readonly name = 'wasi';
   private readonly logger = new Logger(WasiProvider.name);
-  private readonly dir: string;
+  private dir: string;
   /** Primeira execução do processo: compila o módulo (~1,5 s). Resolve com a falha, ou null se deu certo. */
   private warmUp?: Promise<string | null>;
 
@@ -34,7 +34,9 @@ export class WasiProvider implements ExecutionProvider, OnApplicationBootstrap, 
 
   onApplicationBootstrap(): void {
     if (this.config.get('EXECUTION_PROVIDER') !== 'wasi' || !this.isConfigured() || RUNNING_AS_ROOT) return;
-    protectStdlib(this.dir);
+    const runtimeDir = this.config.get('PYTHON_WASI_RUNTIME_DIR');
+    if (runtimeDir) this.dir = installWasiRuntime(this.dir, runtimeDir);
+    else protectStdlib(this.dir);
     const limits = limitsFor(1);
     this.warmUp = runWasiPython({ source: 'pass\n', stdin: '', marker: '' }, { testTimeMs: 30_000, wallTimeMs: 30_000, memoryMb: limits.memoryKb / 1024 }, this.dir)
       .then((o) => (o.kind === 'finished' ? null : `O Python (WebAssembly) não iniciou: ${o.kind === 'provider_error' ? o.message : o.kind}`))

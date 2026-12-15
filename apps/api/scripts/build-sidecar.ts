@@ -7,12 +7,14 @@
  *   dist/content.bundle.json      conteúdo dos desafios, usado pelo seed
  *   python/, python-wasi/         harness e CPython WASI
  *   node_modules/better-sqlite3/  único módulo nativo: binário win32-x64 e o desta máquina (para a conferência)
+ *   seed.db                       banco já migrado e com o conteúdo: a primeira abertura do app parte dele
  *
  * Pré-requisito: `pnpm build:packages` (conteúdo e Python WASI). O `nest build` roda antes deste script.
  */
 import { spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { chmodTree } from '@bts/challenges';
@@ -78,6 +80,9 @@ async function main() {
   cpSync(join(CHALLENGES, 'dist/content.bundle.json'), join(OUT, 'dist/content.bundle.json'));
   for (const f of ['runner.py', 'wasi-worker.mjs']) cpSync(join(CHALLENGES, 'python', f), join(OUT, 'python', f));
   cpSync(join(CHALLENGES, 'python-wasi'), join(OUT, 'python-wasi'), { recursive: true });
+  // O cpSync preserva o só-leitura da stdlib; o sidecar sai gravável para o Tauri e o instalador copiarem por cima.
+  // O app protege a cópia que faz na pasta de dados (PYTHON_WASI_RUNTIME_DIR).
+  chmodTree(join(OUT, 'python-wasi/lib'), true);
 
   const sqliteOut = join(OUT, 'node_modules/better-sqlite3');
   cpSync(join(SQLITE, 'package.json'), join(sqliteOut, 'package.json'));
@@ -106,6 +111,7 @@ async function smokeTest() {
       API_PORT: String(port),
       FRONTEND_URL: 'http://tauri.localhost',
       EXIT_ON_STDIN_END: 'true',
+      PYTHON_WASI_RUNTIME_DIR: join(data, 'python-wasi'),
     },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
@@ -128,6 +134,13 @@ async function smokeTest() {
     api.stdin.end(); // o app desktop fechou
     const code = await Promise.race([exited, new Promise((done) => setTimeout(() => done('timeout'), 10_000))]);
     if (code !== 0) throw new Error(`A API não saiu ao fechar o stdin (${code})`);
+    if (!existsSync(join(data, 'python-wasi/python.wasm'))) throw new Error('O runtime não foi copiado para a pasta de dados');
+    if (!(statSync(join(OUT, 'python-wasi/lib/python3.14/os.py')).mode & 0o200)) throw new Error('A API mexeu na pasta de instalação');
+
+    // O banco que a conferência criou vira o inicial do app: o seed completo leva segundos na primeira abertura.
+    const db = new DatabaseSync(join(data, 'bts.db'));
+    db.prepare('VACUUM INTO ?').run(join(OUT, 'seed.db'));
+    db.close();
     const python = health.checks.find((c) => c.detail?.includes('WebAssembly'))?.detail;
     console.log(`Conferência: banco novo migrado, 100 desafios, ${python}, saiu ao fechar o stdin.`);
   } catch (err) {
@@ -135,6 +148,7 @@ async function smokeTest() {
     console.error(log);
     throw err;
   } finally {
+    if (existsSync(join(data, 'python-wasi/lib'))) chmodTree(join(data, 'python-wasi/lib'), true);
     rmSync(data, { recursive: true, force: true });
   }
 }

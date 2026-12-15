@@ -25,6 +25,8 @@ export const envSchema = z.object({
   EXECUTION_PROVIDER: z.enum(['wasi', 'judge0']).default('wasi'),
   /** Pasta do runtime Python WASI (python.wasm + lib/). Padrão: a instalada pelo build de @bts/challenges. */
   PYTHON_WASI_DIR: optionalString,
+  /** App instalado: pasta gravável para onde o runtime é copiado e de onde roda; a de origem fica intacta. */
+  PYTHON_WASI_RUNTIME_DIR: optionalString,
 
   JUDGE0_BASE_URL: optionalString.pipe(z.string().url().optional()),
   JUDGE0_AUTH_TOKEN: optionalString,

@@ -647,9 +647,58 @@ A API agora prepara o próprio banco e pode ser empacotada numa pasta que roda s
 
 ### Pendências (só dá para conferir no Windows)
 - No Windows, o atributo só-leitura protege os arquivos da stdlib, mas não impede criar arquivos novos nas
-  pastas. Também falta ver se o desinstalador remove arquivos só-leitura.
+  pastas. (Na Fase E, o app passou a rodar o Python de uma cópia na pasta de dados: a pasta de instalação não
+  é mais alterada.)
 - Conferir no Windows os caminhos (`DATABASE_URL=file:C:\…`), o worker com pilha de 16 MB e o `node.exe`.
 - O conteúdo dos desafios vai dentro do app, incluindo os testes ocultos e as soluções de referência: quem
   abrir a pasta de instalação consegue ler. É inevitável num app offline.
 - O duplo de teste do Judge0 usa `python3.8` por padrão; nesta máquina os testes rodam com
   `PYTHON_BIN=python3.14`. Ele sai na Fase F.
+
+## Fase E (desktop) — Shell Tauri (2026-12-14)
+
+`apps/desktop`: Tauri 2.13 (Rust), alvo Windows 11 com instalador NSIS por usuário (sem pedir admin).
+
+### Como funciona
+- **Ao abrir**: o app escolhe uma porta livre e sobe a API com o `node` embutido (externalBin) e o
+  `api/main.cjs` (recurso, vindo do `build:sidecar`). Banco, log (`api.log`) e a cópia do Python ficam na
+  pasta de dados do app. A janela nasce escondida e aparece quando a API aceita conexões (ela só ouve depois
+  de migrar e fazer o seed), se a API sair, ou após 60 s.
+- **URL da API**: injetada na página antes de carregar (`window.__BTS_API_URL__`); o `api-client` usa ela no
+  lugar do `VITE_API_URL`. O CORS da API libera a origem da webview (`http://tauri.localhost` no Windows,
+  `tauri://localhost` no Linux, o Vite no dev).
+- **Ao fechar ou cair**: a API sai quando o stdin fecha. Testado no Linux: com o app derrubado por SIGKILL, a
+  API saiu sozinha.
+- **Links externos** (`target="_blank"`, `window.open`): abrem no navegador padrão. Por padrão o Tauri 2.13
+  nega novas janelas, então antes eles não faziam nada.
+- **Rotas**: o `createBrowserRouter` funciona, porque o Tauri devolve o `index.html` para caminhos
+  desconhecidos.
+
+### Ajustes que o app pediu
+- **Python fora da pasta de instalação** (`PYTHON_WASI_RUNTIME_DIR`): a API copia o runtime para a pasta de
+  dados (uma vez por versão, com rename atômico) e protege a stdlib da cópia. Antes, a stdlib só-leitura dentro
+  da instalação quebrava o rebuild do Tauri ("Permission denied") e poderia atrapalhar instalador, atualização
+  e desinstalação; numa instalação em `Program Files`, o `chmod` nem funcionaria.
+- **Primeira abertura**: o seed completo levava ~7 s no disco da home (btrfs; 2,9 s em tmpfs), com a janela
+  escondida. O `build:sidecar` agora guarda o banco da conferência (migrado e com os desafios) como
+  `seed.db`, e o app copia ele quando não há banco. Resultado: 6,3 s → 1,8 s na primeira abertura, 1,3 s nas
+  seguintes.
+- **SQLite em WAL** (gravado no arquivo pelo migrador) com `synchronous=NORMAL`: commits sem fsync. Uma queda
+  de energia pode perder os últimos segundos gravados, mas não corrompe o banco.
+
+### Verificação (Linux)
+| Verificação | Resultado |
+|---|---|
+| Build de release (`tauri build --no-bundle`) | sem avisos; rebuild depois de rodar o app também funciona |
+| App de release | API pronta em 1,8 s (primeira) e 1,3 s; banco e Python `up`; webview conectada à API; CORS ok |
+| Queda do app (SIGKILL) | a API saiu sozinha |
+| `pnpm desktop:dev` | janela com o Vite, API do sidecar, CORS `http://localhost:5173`, webview conectada |
+| Testes | shared 23, web 52, challenges 54, API 197; E2E 4/4 |
+
+### Pendências (só no Windows)
+- Gerar o instalador (`pnpm desktop:build`) e testar: instalação sem admin, `node.exe` sem janela de console,
+  caminho `C:\…` do banco, pilha de 16 MB do worker, desinstalação.
+- **Player do YouTube no WebView2**: o YouTube pode recusar o embed vindo de `http://tauri.localhost` (erro
+  153). Não dá para testar no Linux, onde a origem é outra.
+- Abrir o app duas vezes sobe duas APIs no mesmo banco (o SQLite aguenta, mas não é o ideal); um plugin de
+  instância única resolveria.

@@ -14,6 +14,8 @@
     "db:migrate": "pnpm --filter @bts/api db:migrate",
     "db:seed": "pnpm --filter @bts/api db:seed",
     "build": "pnpm -r build",
+    "desktop:dev": "pnpm --filter @bts/desktop dev",
+    "desktop:build": "pnpm --filter @bts/desktop bundle",
     "typecheck": "pnpm build:packages && pnpm -r typecheck",
     "test": "pnpm build:packages && pnpm -r --workspace-concurrency=1 test",
     "challenges:validate": "pnpm --filter @bts/challenges validate",

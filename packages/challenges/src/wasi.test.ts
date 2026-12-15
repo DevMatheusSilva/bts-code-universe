@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { evaluate } from './evaluate.js';
 import { buildPythonProgram } from './harness.js';
 import type { Signature } from './schema.js';
-import { capWasmMemory, runWasiPython, wasiPythonVersion, type WasiLimits } from './wasi.js';
+import { accessSync, constants, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { capWasmMemory, chmodTree, installWasiRuntime, runWasiPython, wasiPythonVersion, type WasiLimits } from './wasi.js';
 
 const sig: Signature = { functionName: 'solve', params: [{ name: 'n', type: 'int' }], returnType: 'int', comparator: 'exact' };
 const LIMITS: WasiLimits = { testTimeMs: 2_000, wallTimeMs: 10_000, memoryMb: 256 };
@@ -68,6 +71,46 @@ describe('isolamento do sandbox', () => {
   it('saída gigante escrita direto no descritor é interrompida', async () => {
     const { outcome } = await solve('import os\nwhile True:\n    os.write(1, b"x" * 65536)', { maxOutputBytes: 200_000 });
     expect(outcome).toMatchObject({ kind: 'crashed', message: expect.stringMatching(/saída ficou grande demais/) });
+  });
+});
+
+describe('installWasiRuntime (app instalado)', () => {
+  const writable = (path: string) => {
+    try {
+      accessSync(path, constants.W_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const fakeRuntime = (root: string, version: string) => {
+    mkdirSync(join(root, 'lib/python3.14'), { recursive: true });
+    writeFileSync(join(root, 'python.wasm'), '');
+    writeFileSync(join(root, 'VERSION'), version);
+    writeFileSync(join(root, 'lib/python3.14/os.py'), version);
+    return root;
+  };
+
+  it.skipIf(process.getuid?.() === 0)('copia uma vez por versão, protege só a cópia e não toca na origem', () => {
+    const root = mkdtempSync(join(tmpdir(), 'bts-runtime-'));
+    const src = fakeRuntime(join(root, 'instalado'), '3.14.9');
+    const dest = join(root, 'dados/python-wasi');
+
+    expect(installWasiRuntime(src, dest)).toBe(dest);
+    expect(wasiPythonVersion(dest)).toBe('3.14.9');
+    expect(writable(join(dest, 'lib/python3.14/os.py'))).toBe(false);
+    expect(writable(join(src, 'lib/python3.14/os.py'))).toBe(true);
+
+    // Nova versão instalada: a cópia antiga (só-leitura) é trocada.
+    fakeRuntime(src, '3.14.10');
+    installWasiRuntime(src, dest);
+    expect(wasiPythonVersion(dest)).toBe('3.14.10');
+    chmodTree(join(dest, 'lib'), true);
+  });
+
+  it('sem runtime na origem, nada é copiado e a origem segue sendo usada (health mostra não configurado)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'bts-runtime-'));
+    expect(installWasiRuntime(join(root, 'nao-existe'), join(root, 'dados'))).toBe(join(root, 'nao-existe'));
   });
 });
 
