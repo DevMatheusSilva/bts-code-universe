@@ -11,7 +11,7 @@ export const healthOk: HealthResponse = {
   uptimeSeconds: 1,
   checks: [
     { name: 'database', status: 'up' },
-    { name: 'judge0', status: 'up' },
+    { name: 'execution', status: 'up' },
     { name: 'youtube', status: 'not_configured' },
   ],
 };

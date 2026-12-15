@@ -6,17 +6,18 @@ Documento vivo. Especificação oficial: [`PRD.md`](./PRD.md). Relatórios por f
 
 | Tema | Decisão | Motivo |
 |---|---|---|
-| Execução | **Judge0 CE 1.13.1 via Docker** (profile `judge0`), adaptador atrás de interface | Decisão da usuária; sandbox real |
-| Runtime Python | **3.8** (language_id 71) — validador usa o mesmo | É o Python do Judge0 CE 1.13.x |
-| Comparação | No backend (TS); Judge0 recebe só argumentos | Saídas ocultas nunca saem do servidor |
+| Execução | ~~Judge0 CE 1.13.1 via Docker~~ → substituído pelo motor WASI (linha "Motor de execução"); Judge0 e Docker removidos na Fase F | Decisão da usuária |
+| Runtime Python | **3.14.9 (WASI)** — validador, testes e API usam o mesmo runtime, baixado pelo build com versão e SHA-256 fixos | Motor WASI (Fase B, 2026-12-14). Antes: 3.8, o Python do Judge0 CE 1.13.x |
+| Comparação | No backend (TS); o programa da aprendiz recebe só argumentos | Saídas ocultas nunca chegam ao código executado |
 | Idioma | Interface e conteúdo em pt-BR (títulos traduzidos) | PRD §1 + decisão da usuária |
 | Visual JK | Ilustração SVG original estilizada; substituível por asset fornecido | Decisão da usuária; direitos de imagem |
 | Monorepo | pnpm workspaces: `apps/{api,web}`, `packages/{shared,challenges}` | PRD §12.3 |
-| Stack | Node 26 LTS, TS 6.0, NestJS 12, Prisma 7.10 (+adapter-pg), PostgreSQL 18, React 19.3, Vite 8, Tailwind 4, React Router 8, TanStack Query 5 | Versões estáveis atuais (Prisma 8 ainda RC; TS 7 não é usado pelo Nest CLI) |
+| Stack | Node 26 LTS, TS 6.0, NestJS 12, Prisma 7.10 (+adapter-better-sqlite3, better-sqlite3 13), SQLite, React 19.3, Vite 8, Tailwind 4, React Router 8, TanStack Query 5 | Versões estáveis atuais (Prisma 8 ainda RC; TS 7 não é usado pelo Nest CLI) |
 | Usuária | Única, ID fixo no seed; `CurrentUserService` é o ponto de troca para auth | PRD §13 (sem auth elaborada) |
 | Rascunhos | Persistidos no backend (`CodeDraft`) + cache local | PRD §16 |
 | Conteúdo | Arquivos versionados (`challenge.ts` + `.py` + `tests.json`) → seed no banco | Revisável, validável, reprodutível |
-| Motor de execução | **Reavaliar por último** (antes da Fase 7). Opção líder: provedor próprio com CPython-WASI via `wasmtime` atrás do `ExecutionProvider` (protótipo de 1–2 h antes de decidir) | Docker/Judge0 é pesado para um presente de uma pessoa; decisão da usuária em 2026-12-14 |
+| Motor de execução | **CPython 3.14 WASI** ([cpython-wasi-build](https://github.com/brettcannon/cpython-wasi-build)) rodando no `node:wasi` nativo, um worker por execução, atrás do `ExecutionProvider`. Substitui o Judge0. Protótipo e números em PROGRESS.md, "Fase A" | Docker/Judge0 é pesado para um app desktop de uma pessoa. Pyodide foi descartado: o Python executa comandos no host pelo módulo `js` e cada instância leva ~5 s para subir. Decisão da usuária em 2026-12-14 |
+| Distribuição | **App desktop Tauri 2 para Windows 11**, com a API como sidecar e **SQLite** no lugar do PostgreSQL. Judge0 e Docker removidos (Fase F) | Decisão da usuária em 2026-12-14 |
 | Chave do YouTube | Configurável pela interface (salva no banco, validada com o Google antes, nunca devolvida) ou pelo `.env`; a da interface tem prioridade | Pedido da usuária; PRD §10.3 (chave só no backend) |
 | Limite do YouTube | 80 pesquisas/dia (`YOUTUBE_DAILY_SEARCH_LIMIT`), contadas no banco por dia da cota (horário do Pacífico), reservadas antes da chamada; cache não conta | Pedido da usuária: nunca chegar perto da cota (80 × 100 = 8.000 de 10.000 unidades) |
 | Conquistas | Catálogo em código (`achievement-catalog.ts`) → seed no banco; critérios em JSON validados por zod e reavaliados retroativamente; uma conquista liberada nunca é retirada | PRD §11 (configurável) + §11.1 |
@@ -88,25 +89,31 @@ de hash) e 8 a 19 testes ocultos (1.589 no total).
 E2E Playwright (jornada PRD §17), responsividade, fronteiras de segurança (bundle sem conteúdo privado),
 persistência, fallbacks, README/deploy, relatório final, `challenges:validate --complete`.
 
+### ✅ Fases A–G (desktop) — Python WASI, SQLite, app Tauri, sem Judge0/Docker
+Motor Python em WebAssembly (A, B), SQLite (C), API autocontida (D), shell Tauri (E), remoção do Judge0 e do
+Docker e token na API do app (F), workflow do instalador Windows e documentação (G). Detalhes e números em
+PROGRESS.md. Falta validar o instalador num Windows 11 (ver riscos).
+
 ## Funcionalidades testáveis de forma independente
 
 | Componente | Como é testado |
 |---|---|
-| Harness + avaliação | Python 3.8 real (`packages/challenges`) |
+| Harness + avaliação | Python 3.14 WASI real (`packages/challenges`) |
 | Validador de conteúdo | Fixtures positivas e negativas |
 | Comparadores / tipos | Unitários |
-| Adaptador Judge0 | Mapper com respostas no formato real; integração contra o duplo de teste (Python 3.8); `judge0:check` contra o Judge0 real (Fase 3) |
+| Motor de execução | Isolamento e limites do Python WASI (`wasi.test.ts`); as 100 referências e os 100 códigos iniciais pela API |
+| App desktop | Conferência do `build:sidecar` (banco novo, Python, token, saída ao fechar), também no CI Windows |
 | Motor de conquistas | Funções puras |
-| Progresso / submissões | Integração com PostgreSQL embarcado real |
+| Progresso / submissões | Integração com SQLite real (arquivo descartável) |
 | YouTube | HTTP mockado; fallback sem chave |
 | Telas | Vitest + Testing Library + MSW; E2E Playwright (`pnpm e2e`, stack isolada) |
 
 ## Riscos abertos
 
-1. **Judge0 + cgroup v2** na máquina da usuária (ver `docs/JUDGE0.md`). Sem isso, Run/Submit não funcionam
-   de verdade — a UI mostra o estado com honestidade, mas o critério da Fase 2/3 depende disso.
-2. **Docker não validado no sandbox de desenvolvimento** (não há Docker aqui): Dockerfiles e Compose
-   precisam ser testados na máquina da usuária.
+1. **App desktop não testado num Windows 11**: instalar, abrir, Run/Submit, fechar e desinstalar. O CI gera o
+   instalador e confere a API empacotada no Windows, mas não abre a janela.
+2. **Player do YouTube no WebView2**: o YouTube pode recusar o embed vindo de `http://tauri.localhost`
+   (erro 153). Só dá para ver no Windows.
 3. **Qualidade didática dos 100 desafios** só foi revisada por máquina (validador, força-bruta, similaridade);
    falta uma leitura humana dos textos e uma calibragem de dificuldade com a aprendiz.
 4. **YouTube real não validado aqui** (sem chave neste ambiente): formato de resposta e de erro seguem a

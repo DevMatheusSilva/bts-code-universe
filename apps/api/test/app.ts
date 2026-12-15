@@ -6,22 +6,20 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/bootstrap';
 import { AppConfigService } from '../src/config/app-config.service';
 import type { AppEnv } from '../src/config/env';
-import { JUDGE0_OPTIONS, type Judge0Options } from '../src/modules/execution/judge0.provider';
 import { YOUTUBE_OPTIONS, type YoutubeOptions } from '../src/modules/music/youtube.options';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { seed } from '../prisma/seed';
 
 export interface TestAppOptions {
-  /** Sobrescreve variáveis de configuração (ex.: JUDGE0_BASE_URL do duplo de teste). */
+  /** Sobrescreve variáveis de configuração (ex.: PYTHON_WASI_DIR). */
   env?: Partial<AppEnv>;
-  judge0?: Partial<Judge0Options>;
   /** Aponta a API/oEmbed do YouTube para o duplo de teste. Sem isso, aponta para um endereço inválido. */
   youtube?: Partial<YoutubeOptions>;
 }
 
 /** Cria a aplicação real (mesmo bootstrap de produção) ligada ao banco de teste. */
 export async function createTestApp(options: TestAppOptions = {}): Promise<NestExpressApplication> {
-  const env = { JUDGE0_BASE_URL: undefined, YOUTUBE_API_KEY: undefined, ...options.env };
+  const env = { YOUTUBE_API_KEY: undefined, ...options.env };
   const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(AppConfigService)
     .useFactory({
@@ -33,8 +31,6 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<NestE
       },
       inject: [ConfigService],
     })
-    .overrideProvider(JUDGE0_OPTIONS)
-    .useValue({ pollIntervalsMs: [20, 50, 100], extraWaitMs: 5_000, healthCacheMs: 0, ...options.judge0 })
     // Testes nunca falam com o YouTube real.
     .overrideProvider(YOUTUBE_OPTIONS)
     .useValue({ apiBaseUrl: 'http://127.0.0.1:9/youtube/v3', oembedUrl: 'http://127.0.0.1:9/oembed', requestTimeoutMs: 2_000, ...options.youtube });

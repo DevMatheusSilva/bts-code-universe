@@ -43,13 +43,13 @@ export class AchievementsService {
         {
           difficulty: p.challenge.difficulty as Difficulty,
           level: p.challenge.learningLevel.slug,
-          topics: [p.challenge.primaryTopic, ...p.challenge.secondaryTopics],
+          topics: [p.challenge.primaryTopic, ...(p.challenge.secondaryTopics as string[])],
           recovered: p.failedBeforeAccepted,
         },
       ]),
     );
     return {
-      stats: { completed: [...byChallenge.values()], publishedTopics: published.map((c) => [c.primaryTopic, ...c.secondaryTopics]) },
+      stats: { completed: [...byChallenge.values()], publishedTopics: published.map((c) => [c.primaryTopic, ...(c.secondaryTopics as string[])]) },
       byChallenge,
     };
   }
@@ -85,10 +85,12 @@ export class AchievementsService {
       return view(a, { current: progress.current, target: progress.target }, at);
     });
 
-    if (toCreate.length) {
-      await this.prisma.userAchievement.createMany({
-        data: toCreate.map((achievementId) => ({ userId, achievementId, unlockedAt: now })),
-        skipDuplicates: true,
+    // upsert, porque o SQLite não tem createMany com skipDuplicates: sincronizações simultâneas não duplicam.
+    for (const achievementId of toCreate) {
+      await this.prisma.userAchievement.upsert({
+        where: { userId_achievementId: { userId, achievementId } },
+        update: {},
+        create: { userId, achievementId, unlockedAt: now },
       });
     }
     const created = new Set(toCreate);

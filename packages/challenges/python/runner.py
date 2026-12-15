@@ -1,11 +1,13 @@
 # BTS Code Universe — harness de execução Python.
 #
-# Roda dentro do sandbox (Judge0) ou localmente no validador. Compatível com Python 3.8+.
+# Roda no Python WASI (CPython 3.14 em WebAssembly). Compatível com Python 3.8+.
 # O backend injeta três constantes no topo deste arquivo:
 #   __BTS_SOURCE__   código do aluno (string)
 #   __BTS_CONFIG__   { "function": str, "params": [TypeNode], "returns": TypeNode, "timeLimit": float }
 #   __BTS_MARKER__   prefixo da linha de resultado
 # Os casos de teste chegam pelo stdin: { "tests": [ [arg1, arg2, ...], ... ] }.
+# Andamento: MARKER + ">" antes de cada teste e MARKER + "+" + resultado depois. Sem signal.setitimer
+# (WASI), é com isso que o host aplica o prazo por teste e aproveita os testes que já terminaram.
 #
 # Saídas esperadas NUNCA chegam aqui: a comparação acontece no backend.
 
@@ -213,6 +215,11 @@ def emit(payload):
     sys.__stdout__.flush()
 
 
+def progress(tag, payload=""):
+    sys.__stdout__.write("\n" + __BTS_MARKER__ + tag + payload + "\n")
+    sys.__stdout__.flush()
+
+
 def main():
     config = __BTS_CONFIG__
     tests = json.loads(sys.stdin.read() or "{}").get("tests", [])
@@ -262,8 +269,11 @@ def main():
         try:
             args = [to_python(v, t) for v, t in zip(raw_args, config["params"])]
         except Exception as exc:  # erro do harness/conteúdo, não do aluno
-            result["results"].append({"status": "internal", "message": "Falha ao preparar o teste: {}".format(exc)})
+            entry = {"status": "internal", "message": "Falha ao preparar o teste: {}".format(exc)}
+            result["results"].append(entry)
+            progress("+", json.dumps(entry, ensure_ascii=False))
             continue
+        progress(">")
         start = time.perf_counter()
         if use_timer:
             signal.setitimer(signal.ITIMER_PROF, config["timeLimit"])
@@ -290,6 +300,7 @@ def main():
         if err.getvalue():
             entry["stderr"] = clip(err.getvalue())
         result["results"].append(entry)
+        progress("+", json.dumps(entry, ensure_ascii=False))
         if entry["status"] == "timeout":
             break  # demais testes seriam lentos também; poupa o sandbox
 

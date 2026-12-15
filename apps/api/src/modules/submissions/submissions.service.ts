@@ -80,7 +80,7 @@ export class SubmissionsService {
       await tx.userChallengeProgress.upsert({
         where: { userId_challengeId: { userId, challengeId: challenge.id } },
         update: { attempts: { increment: 1 }, lastAttemptAt: now },
-        create: { userId, challengeId: challenge.id, status: 'in_progress', attempts: 1, lastAttemptAt: now },
+        create: { userId, challengeId: challenge.id, status: 'in_progress', attempts: 1, lastAttemptAt: now, viewedHints: [] },
       });
 
       let firstCompletion = false;
@@ -144,12 +144,12 @@ export class SubmissionsService {
       },
     });
     if (!challenge) throw new NotFoundException('Desafio não encontrado.');
-    if (!challenge.supportedLanguages.includes(input.language)) {
+    if (!(challenge.supportedLanguages as string[]).includes(input.language)) {
       throw new BadRequestException('Esta linguagem não está disponível para este desafio.');
     }
     if (!this.provider.isConfigured() || !this.provider.languages().includes(input.language)) {
       throw new ServiceUnavailableException(
-        'A execução de código não está disponível: o ambiente isolado (Judge0) não está configurado neste servidor. Seu código continua salvo.',
+        'A execução de código não está disponível: o ambiente isolado não está configurado neste servidor. Seu código continua salvo.',
       );
     }
 
@@ -167,6 +167,7 @@ export class SubmissionsService {
         source: program.source,
         stdin: program.stdin,
         limits: limitsFor(challenge.timeLimitSeconds),
+        harness: { marker: program.marker, testTimeSeconds: challenge.timeLimitSeconds },
       }),
     );
     if (outcome.kind === 'provider_error') {

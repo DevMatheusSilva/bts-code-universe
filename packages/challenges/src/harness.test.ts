@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { runLocalPython } from '../scripts/lib/local-python.js';
 import { evaluate } from './evaluate.js';
 import { buildPythonProgram } from './harness.js';
 import type { Signature } from './schema.js';
 import { pythonStarterCode } from './starter.js';
+import { runWasiPython } from './wasi.js';
 
 const twoSum: Signature = {
   functionName: 'pair_sum',
@@ -21,7 +21,7 @@ interface Case { args: Record<string, unknown>; output: unknown }
 
 async function run(source: string, sig = twoSum, cases: Case[] = tests, timeLimit = 1) {
   const program = buildPythonProgram(source, sig, cases.map((t) => t.args), timeLimit);
-  const outcome = await runLocalPython(program);
+  const outcome = await runWasiPython(program, { testTimeMs: timeLimit * 1000, wallTimeMs: 20_000, memoryMb: 256 });
   return { program, result: evaluate(outcome, program.marker, cases.map((t) => t.output), sig.comparator) };
 }
 
@@ -35,8 +35,8 @@ def pair_sum(nums: list[int], target: int) -> list[int]:
     return []
 `;
 
-describe('harness Python (execução real com o mesmo runtime do Judge0)', () => {
-  it('aceita uma solução correta (anotações list[int] funcionam no Python 3.8)', async () => {
+describe('harness Python (execução real no runtime de produção, Python WASI)', () => {
+  it('aceita uma solução correta', async () => {
     const { result } = await run(CORRECT);
     expect(result.status).toBe('accepted');
     expect(result.passed).toBe(3);
@@ -96,6 +96,13 @@ describe('harness Python (execução real com o mesmo runtime do Judge0)', () =>
     const { result } = await run(src, twoSum, tests, 0.3);
     expect(result.status).toBe('time_limit_exceeded');
     expect(result.tests.map((t) => t.verdict)).toEqual(['time_limit_exceeded', 'not_run', 'not_run']);
+  });
+
+  it('teste lento depois de testes rápidos: os que já terminaram continuam valendo', async () => {
+    const src = CORRECT.replace('    seen = {}', '    while nums == [3, 3]:\n        pass\n    seen = {}');
+    const { result } = await run(src, twoSum, tests, 0.3);
+    expect(result.status).toBe('time_limit_exceeded');
+    expect(result.tests.map((t) => t.verdict)).toEqual(['passed', 'passed', 'time_limit_exceeded']);
   });
 
   it('timeout não é engolido por "except Exception" do aluno', async () => {

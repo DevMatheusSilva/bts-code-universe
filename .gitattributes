@@ -1,0 +1,2 @@
+# LF em todo checkout, inclusive no Windows (o CI do instalador): conteúdo, Python e scripts não mudam de bytes.
+* text=auto eol=lf

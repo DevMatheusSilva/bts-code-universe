@@ -9,7 +9,7 @@ export default defineConfig({
     include: ['src/**/*.spec.ts', 'test/**/*.spec.ts'],
     setupFiles: ['test/setup.ts'],
     globalSetup: ['test/global-db.ts'],
-    // Testes de integração compartilham um PostgreSQL embarcado.
+    // Testes de integração compartilham um banco SQLite descartável.
     fileParallelism: false,
     hookTimeout: 120_000,
     testTimeout: 30_000,

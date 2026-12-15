@@ -1,0 +1,15 @@
+{
+  "name": "@bts/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "App desktop (Tauri 2, Windows 11): a interface web com a API e o Python embutidos.",
+  "scripts": {
+    "tauri": "tauri",
+    "prepare:bundle": "pnpm -w build:packages && pnpm --filter @bts/web build && pnpm --filter @bts/api build:sidecar && node scripts/copy-node.mjs",
+    "dev": "tauri dev",
+    "bundle": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

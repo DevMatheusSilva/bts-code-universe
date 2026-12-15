@@ -2,17 +2,16 @@ import { readContentBundle } from '@bts/challenges/content';
 import type { ChallengeDetail, ExecutionResultView, ProgressSummary, SubmitResultView } from '@bts/shared';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { WasiProvider } from '../src/modules/execution/wasi.provider';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, resetLearnerData } from './app';
-import { startFakeJudge0, type FakeJudge0 } from './support/fake-judge0';
 
 const bundle = readContentBundle();
 const target = bundle.challenges[0]!; // remaining_stock
 const fn = target.spec.signature.functionName;
 
-describe('Run/Submit ponta a ponta (API real + duplo de teste do Judge0 com Python 3.8)', () => {
-  let judge0: FakeJudge0;
+describe('Run/Submit ponta a ponta (API real + Python WASI)', () => {
   let app: NestExpressApplication;
   let http: ReturnType<NestExpressApplication['getHttpServer']>;
   let prisma: PrismaService;
@@ -22,22 +21,17 @@ describe('Run/Submit ponta a ponta (API real + duplo de teste do Judge0 com Pyth
   const submit = (sourceCode: string) => request(http).post('/api/submissions/submit').send({ challengeId: challenge.id, language: 'python', sourceCode });
 
   beforeAll(async () => {
-    judge0 = await startFakeJudge0();
-    app = await createTestApp({ env: { JUDGE0_BASE_URL: judge0.url } });
+    app = await createTestApp();
     http = app.getHttpServer();
     prisma = app.get(PrismaService);
     await resetLearnerData(app);
     challenge = (await request(http).get(`/api/challenges/${target.spec.slug}`)).body;
   });
-  afterAll(async () => {
-    await app?.close();
-    await judge0?.close();
-  });
-  beforeEach(() => {
-    judge0.mode = 'normal';
-  });
+  afterAll(async () => app?.close());
+  afterEach(() => vi.restoreAllMocks());
 
   it('Run executa só os exemplos, mostra detalhes e não registra tentativa', async () => {
+    const execute = vi.spyOn(app.get(WasiProvider), 'execute');
     const res = await run(target.reference).expect(200);
     const body = res.body as ExecutionResultView;
     expect(body).toMatchObject({ mode: 'run', status: 'accepted', passed: target.spec.examples.length, total: target.spec.examples.length });
@@ -45,11 +39,10 @@ describe('Run/Submit ponta a ponta (API real + duplo de teste do Judge0 com Pyth
     expect(body.feedback).toContain('exemplos');
     expect(await prisma.submission.count()).toBe(0);
 
-    // O Judge0 recebeu só os argumentos: nenhuma saída esperada sai do backend.
-    const sent = judge0.received.at(-1)!;
-    expect(Object.keys(JSON.parse(sent.stdin))).toEqual(['tests']);
-    expect(sent.body).toMatchObject({ language_id: 71, enable_network: false });
-    expect(sent.source).toContain('solution.py');
+    // O programa recebe só os argumentos: nenhuma saída esperada chega ao código da aprendiz.
+    const job = execute.mock.calls.at(-1)![0];
+    expect(Object.keys(JSON.parse(job.stdin))).toEqual(['tests']);
+    expect(job.source).toContain('solution.py');
   });
 
   it('Run com o código inicial falha sem quebrar', async () => {
@@ -165,47 +158,18 @@ describe('Run/Submit ponta a ponta (API real + duplo de teste do Judge0 com Pyth
     await request(http).get('/api/submissions/00000000-0000-4000-8000-000000000999').expect(404);
   });
 
-  it('falha do provedor (Internal Error do Judge0) → 503 e nada registrado', async () => {
-    judge0.mode = 'internal_error';
+  it('falha do ambiente de execução → 503 com a mensagem dele e nada registrado', async () => {
+    vi.spyOn(app.get(WasiProvider), 'execute').mockResolvedValueOnce({ kind: 'provider_error', message: 'O ambiente de execução falhou. Tente de novo.' });
     const before = await prisma.submission.count();
     const res = await submit(target.reference).expect(503);
-    expect(res.body.message).toContain('Judge0');
-    expect(res.body.message).not.toContain('control group');
+    expect(res.body.message).toBe('O ambiente de execução falhou. Tente de novo.');
     expect(await prisma.submission.count()).toBe(before);
   });
-
-  it('Judge0 sobrecarregado (HTTP 503) → mensagem clara', async () => {
-    judge0.mode = 'http_503';
-    const res = await run(target.reference).expect(503);
-    expect(res.body.message).toMatch(/sobrecarregado/);
-  });
-
-  it('Judge0 que não termina → 503 após o prazo', async () => {
-    judge0.mode = 'stuck_in_queue';
-    const res = await run(target.reference).expect(503);
-    expect(res.body.message).toMatch(/demorou demais/);
-  }, 40_000);
 
   it('valida o corpo da requisição', async () => {
     await request(http).post('/api/submissions/run').send({ challengeId: challenge.id, language: 'python', sourceCode: '' }).expect(400);
     await request(http).post('/api/submissions/run').send({ challengeId: challenge.id, language: 'ruby', sourceCode: 'x' }).expect(400);
     await request(http).post('/api/submissions/run').send({ challengeId: 'x', language: 'python', sourceCode: 'x' }).expect(400);
     await request(http).post('/api/submissions/run').send({ challengeId: challenge.id, language: 'python', sourceCode: 'x', extra: 1 }).expect(400);
-  });
-});
-
-describe('Run/Submit sem Judge0 configurado', () => {
-  let app: NestExpressApplication;
-
-  beforeAll(async () => {
-    app = await createTestApp();
-  });
-  afterAll(async () => app?.close());
-
-  it('responde 503 com mensagem clara', async () => {
-    const http = app.getHttpServer();
-    const ch = (await request(http).get(`/api/challenges/${target.spec.slug}`)).body;
-    const res = await request(http).post('/api/submissions/submit').send({ challengeId: ch.id, language: 'python', sourceCode: 'x = 1' }).expect(503);
-    expect(res.body.message).toMatch(/não está configurado/);
   });
 });

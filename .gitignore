@@ -9,8 +9,12 @@ coverage/
 .DS_Store
 # Prisma generated client
 apps/api/src/generated/
-# Embedded PostgreSQL data (sandbox/dev only)
+# Runtime Python WASI baixado pelo build de @bts/challenges (scripts/fetch-python.ts)
+packages/challenges/python-wasi/
+# Banco SQLite de desenvolvimento
 .data/
+# API empacotada para o app desktop (pnpm --filter @bts/api build:sidecar)
+apps/api/sidecar/
 # Playwright
 playwright-report/
 test-results/

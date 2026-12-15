@@ -101,14 +101,14 @@ describe('Workspace do desafio', () => {
     expect(await screen.findByText('Tempo: O(n)')).toBeInTheDocument();
   });
 
-  it('sem Judge0 configurado: botões desabilitados e aviso honesto', async () => {
+  it('sem o motor de execução: botões desabilitados e aviso honesto', async () => {
     server.use(
       http.get(`${API}/health`, () =>
-        HttpResponse.json({ ...healthOk, checks: [{ name: 'database', status: 'up' }, { name: 'judge0', status: 'not_configured', detail: 'JUDGE0_BASE_URL ausente.' }] }),
+        HttpResponse.json({ ...healthOk, checks: [{ name: 'database', status: 'up' }, { name: 'execution', status: 'not_configured', detail: 'Python WASI não instalado.' }] }),
       ),
     );
     await openWorkspace();
-    expect(await screen.findByText(/execução indisponível/i)).toHaveTextContent('JUDGE0_BASE_URL ausente.');
+    expect(await screen.findByText(/execução indisponível/i)).toHaveTextContent('Python WASI não instalado.');
     expect(screen.getByRole('button', { name: /executar/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /enviar/i })).toBeDisabled();
   });

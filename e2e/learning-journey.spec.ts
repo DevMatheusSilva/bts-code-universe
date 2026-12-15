@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 /**
  * Jornada central (PRD §17): dashboard → desafio → editor Monaco real → Executar → Enviar errado →
  * Enviar certo → progresso persistido → rascunho restaurado após recarregar.
- * A API é a real; o Judge0 é o duplo de teste (ver apps/api/test/support/e2e-stack.ts).
+ * A API é a real e o código roda no Python WASI (ver apps/api/test/support/e2e-stack.ts).
  */
 
 const SOLUTION = [

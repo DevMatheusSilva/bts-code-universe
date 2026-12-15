@@ -7,20 +7,20 @@
     "node": ">=24"
   },
   "scripts": {
-    "build:packages": "pnpm --filter './packages/**' build",
+    "build:packages": "pnpm --filter @bts/shared --filter @bts/challenges build",
     "dev": "pnpm build:packages && pnpm --parallel --filter @bts/api --filter @bts/web dev",
     "dev:api": "pnpm build:packages && pnpm --filter @bts/api dev",
     "dev:web": "pnpm --filter @bts/shared build && pnpm --filter @bts/web dev",
-    "dev:db": "pnpm --filter @bts/api db:embedded",
     "db:migrate": "pnpm --filter @bts/api db:migrate",
     "db:seed": "pnpm --filter @bts/api db:seed",
     "build": "pnpm -r build",
+    "desktop:dev": "pnpm --filter @bts/desktop dev",
+    "desktop:build": "pnpm --filter @bts/desktop bundle",
     "typecheck": "pnpm build:packages && pnpm -r typecheck",
-    "test": "pnpm build:packages && pnpm -r test",
+    "test": "pnpm build:packages && pnpm -r --workspace-concurrency=1 test",
     "challenges:validate": "pnpm --filter @bts/challenges validate",
     "challenges:build-tests": "pnpm --filter @bts/challenges build-tests",
-    "e2e": "playwright test",
-    "judge0:check": "pnpm build:packages && pnpm --filter @bts/api judge0:check"
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0"

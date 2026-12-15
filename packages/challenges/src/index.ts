@@ -5,3 +5,4 @@ export * from './schema.js';
 export * from './starter.js';
 export * from './topics.js';
 export * from './types.js';
+export * from './wasi.js';

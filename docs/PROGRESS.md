@@ -482,3 +482,281 @@ limite.
   desafios quando o motor estiver definido.
 - Alguns desafios de grafos usam entradas menores que o máximo do enunciado, para caber em 512 KB. A
   restrição publicada continua sendo um limite superior honesto.
+
+## Fase A (desktop) — Protótipo do motor Python em WASM (2026-12-14)
+
+Objetivo: escolher o motor que substitui o Judge0 no app desktop. Os dois candidatos rodaram na mesma versão
+(Python 3.14) e pelo mesmo harness de produção (`buildPythonProgram` + `evaluate`).
+
+### Decisão: CPython 3.14.9 WASI no `node:wasi`
+Montagem que funcionou:
+- `python.wasm` compilado **uma vez** por processo e uma instância nova num `worker_threads` por execução.
+- Argumentos `-I -S -B -X utf8`. Pastas visíveis: só `/lib` (stdlib) e `/app` (temporária da execução).
+- Prazo: `worker.terminate()`, que interrompe o WASM no meio de um laço.
+- Teto de memória: o limite máximo da memória linear é reescrito no binário antes de compilar (256 MB).
+  Estourar vira `MemoryError` legível.
+- Pilha do worker: 16 MB (`resourceLimits.stackSizeMb`). Com os 4 MB padrão, o #25 caía com "Maximum call
+  stack size exceeded" ao liberar uma lista encadeada de ~170 mil nós.
+- Stdlib marcada como só-leitura no disco: o `node:wasi` não tem pasta só-leitura e, sem isso, o código da
+  aprendiz conseguia gravar arquivos na stdlib.
+- Worker com `execArgv: []`. Sem isso, cada worker herdava o loader do `tsx` e custava ~1 s a mais.
+
+| Verificação | Resultado |
+|---|---|
+| Referências dos 100 desafios | 100/100 aceitas (no Python 3.14 nativo também, então 3.8 → 3.14 não quebra conteúdo) |
+| Códigos iniciais | 0/100 aceitos |
+| Teste mais lento × limite | pior caso 23% do limite (#80: 477 ms de 2 s). Nenhum passa de ¼, **não precisa recalibrar** |
+| WASI × nativo (teste mais lento de cada desafio) | mediana 1,6×, p90 2,3×, pior 4,7× (#36) |
+| Um Enviar completo | mediana 392 ms, p90 565 ms, pior 1,2 s (nativo: 187 / 357 / 753 ms) |
+| Custo fixo por execução | ~300 ms (worker + boot do Python + imports do runner); a primeira do processo ~1,5 s |
+| Laço infinito | TLE no prazo, processo da API intacto |
+| Memória (`bytearray(10**9)`, `[0]*10**8`) | `MemoryError` |
+| Recursão 5000 / infinita | funciona / dica de `RecursionError` |
+| Rede, `/etc/passwd`, listar `/`, `subprocess` | todos bloqueados |
+| Escrita na stdlib | bloqueada (`PermissionError`) com a stdlib só-leitura |
+| Tamanho do runtime | `python.wasm` 30 MB + stdlib 13 MB |
+
+### Descartado: Pyodide 314.0.8 (Python 3.14.2)
+- No Node, o Python acessa o processo inteiro pelo módulo `js`. No teste,
+  `js.eval("process.getBuiltinModule('child_process').execSync(...)")` executou um comando no host e listou `/`.
+- `loadPyodide` levou 5,5 s a frio e 4,6 s numa segunda instância. Um interpretador limpo por execução fica
+  lento demais, e reaproveitar um interpretador vaza estado entre execuções.
+
+### Pendências para a Fase B
+- **Prazo por teste**: sem `signal.setitimer` no WASI, um teste lento estoura o prazo do lote inteiro, e todos
+  os testes aparecem como TLE. Antes eram mostrados os que passaram.
+- Aquecer o motor na inicialização da API, para a primeira execução não pagar ~1,5 s.
+- Traduzir "Maximum call stack size exceeded" (recursão em C, que não é pega pelo `RecursionError`) para uma
+  mensagem amigável.
+- O `node:wasi` ainda emite `ExperimentalWarning`.
+- Repetir no Windows: stdlib só-leitura, caminhos das pastas e pilha do worker.
+
+## Fase B (desktop) — `WasiProvider` na API (2026-12-14)
+
+O Python 3.14 em WebAssembly virou o motor padrão de Run/Submit (`EXECUTION_PROVIDER=wasi`). O Judge0
+continua selecionável (`EXECUTION_PROVIDER=judge0`) até a Fase F.
+
+### O que mudou
+- **Runtime**: `packages/challenges/scripts/fetch-python.ts` baixa o CPython 3.14.9 WASI (versão e SHA-256
+  fixos) para `packages/challenges/python-wasi/` (fora do git) e deixa a stdlib só-leitura. Roda dentro do
+  `build` do pacote e é idempotente. Extrai o zip com `node:zlib`, sem dependência nova, e recusa caminhos
+  que saiam da pasta.
+- **Executor** (`packages/challenges/src/wasi.ts` + `python/wasi-worker.mjs`): a montagem da Fase A. A API e o
+  validador usam o mesmo código.
+- **Prazo por teste sem `setitimer`**: o runner emite `marker + ">"` antes e `marker + "+" + resultado`
+  depois de cada teste. O executor acompanha essas linhas e corta no prazo do teste, e o `parseHarnessOutput`
+  reconstrói o resultado parcial. Assim um teste lento vira TLE só nele: os anteriores continuam valendo e os
+  seguintes ficam `not_run`, como no Judge0.
+- **Outros limites**: prazo total (laço no nível do módulo), teto de saída escrita direto no descritor
+  (1 MB) e mensagem amigável para a pilha estourada.
+- **API**: `WasiProvider` atrás do `ExecutionProvider`, escolhido por `EXECUTION_PROVIDER`. Ele aquece o motor
+  na inicialização, para a primeira execução não pagar ~1,5 s. O `/health` mostra `Python 3.14.9 (WebAssembly)`,
+  ainda com o nome legado `judge0`, que muda na Fase F. `PYTHON_WASI_DIR` aponta para outro runtime (Fase D).
+- **Validador e testes do harness** rodam no runtime de produção. O `local-python.ts` foi apagado: validar o
+  conteúdo não exige mais Python instalado. O Python 3.8 só é usado pelo `challenges:build-tests`, para os
+  geradores.
+- `pnpm test` roda os pacotes **em sequência**. Em paralelo, a compilação do `python.wasm` em cada processo de
+  teste deixava a máquina tão carregada que testes da web estouravam o tempo de espera.
+
+### Verificação
+| Verificação | Resultado |
+|---|---|
+| `pnpm test` | shared 23, web 52, challenges 51 (+11), api 194 (+4): tudo verde |
+| `pnpm typecheck` | ✅ |
+| `pnpm challenges:validate --complete` (no WASI) | 100/100 em 131 s |
+| App rodando (`pnpm dev`), Run pela API | referência 3/3 em 0,5 s; laço infinito → TLE no 1º teste, demais `not_run`, em 2,5 s; erro de sintaxe → erro de compilação |
+
+### Limitações
+- **Windows ainda não testado**. Pontos a conferir na Fase D: a stdlib só-leitura (no Windows o atributo
+  impede alterar arquivos, mas não criar arquivos novos em pastas) e o caminho das pastas no `node:wasi`.
+- O prazo por teste é de **relógio**, não de CPU como no `setitimer`. Com a máquina muito carregada, um teste
+  no limite pode virar TLE. A folga atual é grande: o pior caso usa 23% do limite.
+- `pnpm test` ficou mais lento (~4 min), por causa da validação dos 100 desafios no WASI (~2 min).
+- O `node:wasi` é a única barreira, o que basta para a aprendiz rodando o próprio código. Testado: symlink,
+  `..` e hardlink não saem das pastas liberadas. Como root, a execução fica desligada, porque a stdlib
+  só-leitura (permissão de arquivo) não protegeria nada. Se o app passar a executar código de outras pessoas:
+  wasmtime com pastas só-leitura de verdade, num processo separado sem privilégios.
+
+## Fase C (desktop) — SQLite no lugar do PostgreSQL (2026-12-14)
+
+O banco virou um arquivo SQLite (`DATABASE_URL=file:../../.data/bts.db`, relativo a `apps/api`). Não há
+mais servidor de banco: o Postgres do Docker e o `embedded-postgres` saíram.
+
+### O que mudou
+- **Schema**: provider `sqlite`, sem `@db.Uuid`. As listas escalares (`secondaryTopics`, `constraints`,
+  `learningObjectives`, `supportedLanguages`, `viewedHints`) viraram `Json`, porque o SQLite não tem colunas
+  de lista. `enum` e `Json` funcionam no SQLite do Prisma 7.
+- **Migrations**: as 3 de Postgres deram lugar a uma inicial de SQLite (`20261214200000_init`).
+- **`viewedHints` sem default no banco**: o Prisma gera `DEFAULT []`, que o SQLite lê como identificador
+  entre colchetes e grava `""`, o que quebraria a leitura do JSON. Quem cria o progresso passa `[]`.
+- **Código**: o `push` das dicas virou leitura e escrita da lista; o `createMany({ skipDuplicates })` das
+  conquistas virou `upsert` por conquista; o SQL cru do limite do YouTube usa a data como parâmetro em vez
+  de `NOW()` (o `INSERT … ON CONFLICT … RETURNING` funciona igual no SQLite e mantém a reserva atômica).
+- **Adapter**: `@prisma/adapter-better-sqlite3`, com override para o **better-sqlite3 13.2.0**. O 12.x que o
+  adapter pede abortava o processo de teste no Node 24 (`Assertion failed: (env) != nullptr` no destrutor
+  de `Statement`), corrigido na 13.0.2. A 13 também é N-API: o binário independe da versão do Node que o
+  app desktop embutir, e vem pré-compilado no pacote.
+- **Testes e E2E**: banco SQLite descartável num arquivo temporário, com as migrations reais.
+- **Dados da usuária**: o conteúdo do Postgres de desenvolvimento (chave do YouTube, contador do dia,
+  favorito, histórico, rascunho e progresso) foi copiado para o SQLite novo. O Postgres não foi apagado.
+
+### Verificação
+| Verificação | Resultado |
+|---|---|
+| Testes da API | 194/194 no SQLite (dicas, limite diário com pesquisas simultâneas, conquistas, progresso) |
+| App rodando | banco `up`; chave do YouTube, favorito e desafio iniciado preservados |
+
+### Pendências
+- O `docker-compose.yml` ainda aponta a API para o Postgres. Ele sai inteiro na Fase F, junto com o Judge0.
+- Na Fase D, a API precisa aplicar as migrations sozinha na inicialização: no app instalado não há o CLI
+  do Prisma. (Feito na Fase D.)
+
+## Fase D (desktop) — API autocontida como sidecar (2026-12-14)
+
+A API agora prepara o próprio banco e pode ser empacotada numa pasta que roda só com o `node`.
+
+### O que mudou
+- **Inicialização** (`main.ts`): antes de ouvir, a API aplica as migrations pendentes e roda o seed
+  (idempotente). Vale para o dev também: `pnpm dev` basta, sem `db:migrate` nem `db:seed`.
+- **Migrações sem o CLI do Prisma** (`src/prisma/migrate.ts`, com `node:sqlite`): aplica cada
+  `migration.sql` numa transação e registra em `_prisma_migrations` no formato do Prisma (o
+  `prisma migrate status` reconhece o banco). Chaves estrangeiras ficam desligadas durante a migração e são
+  conferidas antes do commit, porque o Prisma redefine tabelas no SQLite com DROP + RENAME, e com elas ligadas
+  o `ON DELETE CASCADE` apagaria o progresso. Antes de migrar um banco com dados, guarda uma cópia
+  (`bts.db.antes-da-migration.bak`).
+- **Seed** movido para `src/prisma/seed/` (entra no build); `prisma/seed.ts` só chama ele.
+- **Rede**: a API escuta só em `127.0.0.1` (`API_HOST`). `EXIT_ON_STDIN_END=true` faz a API sair quando o
+  stdin fecha: o app desktop segura esse pipe, então a API não fica órfã se o app cair.
+- **Stdlib só-leitura refeita a cada partida** (~5 ms): instaladores podem não preservar permissões.
+- **`build:sidecar`** (`apps/api/scripts/build-sidecar.ts`): esbuild junta o `dist/` do Nest e as dependências
+  em `sidecar/main.cjs`. Ficam de fora só o `better-sqlite3` (binário win32-x64 e o da máquina), o conteúdo
+  dos desafios, o runner, o Python WASI e as migrations. Os arquivos nossos continuam achando esses vizinhos
+  como no pacote de origem. O script termina subindo o sidecar num banco novo e conferindo banco, 100
+  desafios, Python e a saída ao fechar o stdin; se algo falhar, o build falha.
+- **E2E**: o stack não roda mais migrate e seed à parte (a API faz), e espera a API responder antes de subir
+  o Vite.
+
+### Verificação
+| Verificação | Resultado |
+|---|---|
+| Testes | shared 23, web 52, challenges 52, API 197 (3 novos do migrador, um deles conferido desligando a proteção) |
+| E2E (Playwright) | 4/4 |
+| Banco migrado pela API | `prisma migrate status`: "Database schema is up to date!" |
+| Sidecar | 76 MB, 573 arquivos; pronto em 2,3 s num banco novo e 0,8 s depois; submissão com laço infinito vira TLE; CORS aceita `http://tauri.localhost` |
+| Dev | banco existente intacto; escuta só em 127.0.0.1 |
+
+### Pendências (só dá para conferir no Windows)
+- No Windows, o atributo só-leitura protege os arquivos da stdlib, mas não impede criar arquivos novos nas
+  pastas. (Na Fase E, o app passou a rodar o Python de uma cópia na pasta de dados: a pasta de instalação não
+  é mais alterada.)
+- Conferir no Windows os caminhos (`DATABASE_URL=file:C:\…`), o worker com pilha de 16 MB e o `node.exe`.
+- O conteúdo dos desafios vai dentro do app, incluindo os testes ocultos e as soluções de referência: quem
+  abrir a pasta de instalação consegue ler. É inevitável num app offline.
+- O duplo de teste do Judge0 usa `python3.8` por padrão; nesta máquina os testes rodam com
+  `PYTHON_BIN=python3.14`. Ele sai na Fase F.
+
+## Fase E (desktop) — Shell Tauri (2026-12-14)
+
+`apps/desktop`: Tauri 2.13 (Rust), alvo Windows 11 com instalador NSIS por usuário (sem pedir admin).
+
+### Como funciona
+- **Ao abrir**: o app escolhe uma porta livre e sobe a API com o `node` embutido (externalBin) e o
+  `api/main.cjs` (recurso, vindo do `build:sidecar`). Banco, log (`api.log`) e a cópia do Python ficam na
+  pasta de dados do app. A janela nasce escondida e aparece quando a API aceita conexões (ela só ouve depois
+  de migrar e fazer o seed), se a API sair, ou após 60 s.
+- **URL da API**: injetada na página antes de carregar (`window.__BTS_API_URL__`); o `api-client` usa ela no
+  lugar do `VITE_API_URL`. O CORS da API libera a origem da webview (`http://tauri.localhost` no Windows,
+  `tauri://localhost` no Linux, o Vite no dev).
+- **Ao fechar ou cair**: a API sai quando o stdin fecha. Testado no Linux: com o app derrubado por SIGKILL, a
+  API saiu sozinha.
+- **Links externos** (`target="_blank"`, `window.open`): abrem no navegador padrão. Por padrão o Tauri 2.13
+  nega novas janelas, então antes eles não faziam nada.
+- **Rotas**: o `createBrowserRouter` funciona, porque o Tauri devolve o `index.html` para caminhos
+  desconhecidos.
+
+### Ajustes que o app pediu
+- **Python fora da pasta de instalação** (`PYTHON_WASI_RUNTIME_DIR`): a API copia o runtime para a pasta de
+  dados (uma vez por versão, com rename atômico) e protege a stdlib da cópia. Antes, a stdlib só-leitura dentro
+  da instalação quebrava o rebuild do Tauri ("Permission denied") e poderia atrapalhar instalador, atualização
+  e desinstalação; numa instalação em `Program Files`, o `chmod` nem funcionaria.
+- **Primeira abertura**: o seed completo levava ~7 s no disco da home (btrfs; 2,9 s em tmpfs), com a janela
+  escondida. O `build:sidecar` agora guarda o banco da conferência (migrado e com os desafios) como
+  `seed.db`, e o app copia ele quando não há banco. Resultado: 6,3 s → 1,8 s na primeira abertura, 1,3 s nas
+  seguintes.
+- **SQLite em WAL** (gravado no arquivo pelo migrador) com `synchronous=NORMAL`: commits sem fsync. Uma queda
+  de energia pode perder os últimos segundos gravados, mas não corrompe o banco.
+
+### Verificação (Linux)
+| Verificação | Resultado |
+|---|---|
+| Build de release (`tauri build --no-bundle`) | sem avisos; rebuild depois de rodar o app também funciona |
+| App de release | API pronta em 1,8 s (primeira) e 1,3 s; banco e Python `up`; webview conectada à API; CORS ok |
+| Queda do app (SIGKILL) | a API saiu sozinha |
+| `pnpm desktop:dev` | janela com o Vite, API do sidecar, CORS `http://localhost:5173`, webview conectada |
+| Testes | shared 23, web 52, challenges 54, API 197; E2E 4/4 |
+
+### Pendências (só no Windows)
+- Gerar o instalador (`pnpm desktop:build`) e testar: instalação sem admin, `node.exe` sem janela de console,
+  caminho `C:\…` do banco, pilha de 16 MB do worker, desinstalação.
+- **Player do YouTube no WebView2**: o YouTube pode recusar o embed vindo de `http://tauri.localhost` (erro
+  153). Não dá para testar no Linux, onde a origem é outra.
+- Abrir o app duas vezes sobe duas APIs no mesmo banco (o SQLite aguenta, mas não é o ideal); um plugin de
+  instância única resolveria.
+
+## Segurança do app desktop — token por abertura (2026-12-14)
+
+Achado da revisão de segurança da Fase E: a API do app escutava em `127.0.0.1` sem autenticação. Uma página
+aberta no navegador poderia chamá-la, inclusive por DNS rebinding, e ler a chave do YouTube ou executar
+Python, sendo que o `node:wasi` não é uma barreira forte.
+
+- O shell gera 32 bytes aleatórios a cada abertura e passa à API (`API_TOKEN`) e à página
+  (`window.__BTS_API_TOKEN__`, só no frame principal: o iframe do YouTube não vê).
+- Com `API_TOKEN`, a API exige o header `X-BTS-Token` (comparação em tempo constante) e um `Host` local em
+  toda requisição; o preflight de CORS passa antes. Sem `API_TOKEN` (dev, testes), nada muda.
+- Verificado: 4 testes de integração (token, outro token, Host de fora, preflight), teste do `api-client`, a
+  conferência do `build:sidecar` (sem token → 403) e o app real no Linux (as requisições da webview passam,
+  `curl` sem token recebe 403).
+
+## Fase F (desktop) — Judge0 e Docker removidos (2026-12-14)
+
+- **Saíram**: o `Judge0Provider`, o mapeamento de status, as respostas gravadas (`__recorded__`), o
+  `judge0:check`, os duplos de teste do Judge0, as variáveis `JUDGE0_*` e `EXECUTION_PROVIDER`, o
+  `docs/JUDGE0.md`, `docker/`, `docker-compose.yml` e `.dockerignore`.
+- **Health**: o check `judge0` virou `execution` (API e web).
+- **Testes que usavam o duplo do Judge0 agora rodam no Python WASI real**: Run/Submit ponta a ponta, as 100
+  referências aceitas e os 100 códigos iniciais reprovados pela API, o clique repetido (429, com um laço
+  infinito) e o E2E. A garantia de que o programa só recebe argumentos (nenhuma saída esperada) continua
+  testada, agora com um spy no provider. Os testes de Judge0 sobrecarregado ou travado saíram junto com ele.
+- `pnpm test` não precisa mais do Python 3.8 (só o `challenges:build-tests` usa).
+
+### Verificação
+| Verificação | Resultado |
+|---|---|
+| Testes | shared 23, web 54, challenges 54, API 190; ~5 min no total |
+| E2E (Playwright) | 4/4, com o código rodando no Python WASI |
+| Dev | health: banco, `execution` (Python 3.14.9) e YouTube `up` |
+
+### Pendências
+- O PRD ainda descreve o Judge0 (§6.4, §14): atualizar na Fase G, junto com o restante da documentação.
+- Na máquina de desenvolvimento ficaram o container `bts-code-universe-db-1` (parado), o volume
+  `bts-code-universe_db-data` (dados antigos do Postgres, já copiados para o SQLite) e a imagem
+  `postgres:18-alpine`. Podem ser apagados com `docker rm`, `docker volume rm` e `docker rmi`.
+
+## Fase G (desktop) — Instalador e documentação (2026-12-14)
+
+- **Workflow `App desktop (Windows)`** (`.github/workflows/desktop-windows.yml`): em `windows-latest`, roda
+  `pnpm desktop:build` e publica o instalador NSIS como artefato. Dispara em pull requests, tags `v*` ou
+  manualmente. O `build:sidecar` dentro dele sobe a API empacotada num banco novo já no Windows: é a primeira
+  conferência automática no sistema alvo (caminhos `C:\…`, cópia do Python, token, saída ao fechar).
+- **`.gitattributes`** com `eol=lf`: o checkout no Windows não troca as quebras de linha do conteúdo e do Python.
+- **Cópia do Python mais robusta no Windows**: sem `rename` de pasta (o antivírus costuma travar arquivos
+  recém-copiados); o `VERSION` é copiado por último e marca a cópia completa; o `rmSync` tenta de novo. Se a
+  preparação falhar, a API sobe mesmo assim e o health mostra o motivo (teste novo).
+- **Documentação**: PRD (arquitetura, banco, §14 execução, variáveis, checklist), plano e README (instalador,
+  SmartScreen, como levar o progresso do dev para o app).
+
+### Para fechar o projeto (só no Windows 11)
+1. Rodar o workflow (abrir um PR desta branch ou disparar pela aba Actions) e baixar o instalador.
+2. Instalar (o SmartScreen avisa: o instalador não é assinado), abrir, resolver um desafio, fechar e reabrir.
+3. Testar o player da Sala de Música (risco do erro 153 do YouTube no WebView2).
+4. Desinstalar.

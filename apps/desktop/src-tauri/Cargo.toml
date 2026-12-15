@@ -1,0 +1,14 @@
+[package]
+name = "bts-code-universe"
+version = "0.1.0"
+description = "BTS Code Universe: app desktop (Tauri 2) com a API e o Python embutidos."
+edition = "2024"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+getrandom = "0.3"
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"

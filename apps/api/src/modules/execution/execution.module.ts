@@ -1,14 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ExecutionGate } from './execution-gate';
 import { EXECUTION_PROVIDER } from './execution-provider';
-import { JUDGE0_OPTIONS, Judge0Provider } from './judge0.provider';
+import { WasiProvider } from './wasi.provider';
 
 @Module({
-  providers: [
-    { provide: JUDGE0_OPTIONS, useValue: {} },
-    Judge0Provider, { provide: EXECUTION_PROVIDER, useExisting: Judge0Provider },
-    ExecutionGate,
-  ],
+  providers: [WasiProvider, { provide: EXECUTION_PROVIDER, useExisting: WasiProvider }, ExecutionGate],
   exports: [EXECUTION_PROVIDER, ExecutionGate],
 })
 export class ExecutionModule {}
