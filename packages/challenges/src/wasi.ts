@@ -7,7 +7,7 @@
  * Basta para a aprendiz rodando o próprio código no próprio computador; se o app passar a executar código de
  * outras pessoas, trocar por wasmtime com pastas só-leitura de verdade, num processo separado sem privilégios.
  */
-import { chmodSync, closeSync, cpSync, existsSync, fstatSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, cpSync, existsSync, fstatSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -62,13 +62,13 @@ export function protectStdlib(dir = WASI_PYTHON_DIR): void {
 export function installWasiRuntime(src: string, dest: string): string {
   const version = wasiPythonVersion(src);
   if (version && wasiPythonVersion(dest) !== version) {
-    for (const dir of [dest, `${dest}.tmp`]) {
-      if (existsSync(join(dir, 'lib'))) chmodTree(join(dir, 'lib'), true);
-      rmSync(dir, { recursive: true, force: true });
-    }
-    // Cópia completa antes do rename: se o app cair no meio, a próxima abertura recomeça.
-    cpSync(src, `${dest}.tmp`, { recursive: true });
-    renameSync(`${dest}.tmp`, dest);
+    if (existsSync(join(dest, 'lib'))) chmodTree(join(dest, 'lib'), true);
+    // maxRetries: no Windows, o antivírus segura arquivos recém-copiados por um instante (EPERM/EBUSY).
+    rmSync(dest, { recursive: true, force: true, maxRetries: 10 });
+    // O VERSION vai por último e marca a cópia completa: se o app cair no meio, a próxima abertura recomeça.
+    // (Sem rename de pasta, que o antivírus do Windows costuma travar.)
+    cpSync(src, dest, { recursive: true, filter: (path) => path !== join(src, 'VERSION') });
+    cpSync(join(src, 'VERSION'), join(dest, 'VERSION'));
   }
   if (version) protectStdlib(dest);
   return version ? dest : src;

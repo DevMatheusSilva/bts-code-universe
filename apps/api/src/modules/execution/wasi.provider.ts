@@ -34,9 +34,16 @@ export class WasiProvider implements ExecutionProvider, OnApplicationBootstrap, 
 
   onApplicationBootstrap(): void {
     if (!this.isConfigured() || RUNNING_AS_ROOT) return;
-    const runtimeDir = this.config.get('PYTHON_WASI_RUNTIME_DIR');
-    if (runtimeDir) this.dir = installWasiRuntime(this.dir, runtimeDir);
-    else protectStdlib(this.dir);
+    try {
+      const runtimeDir = this.config.get('PYTHON_WASI_RUNTIME_DIR');
+      if (runtimeDir) this.dir = installWasiRuntime(this.dir, runtimeDir);
+      else protectStdlib(this.dir);
+    } catch (err) {
+      // Sem derrubar a API: o health mostra o motivo e Run/Submit ficam indisponíveis.
+      this.warmUp = Promise.resolve(`Não foi possível preparar o Python (WebAssembly): ${(err as Error).message}`);
+      void this.warmUp.then((failure) => this.logger.error(failure));
+      return;
+    }
     const limits = limitsFor(1);
     this.warmUp = runWasiPython({ source: 'pass\n', stdin: '', marker: '' }, { testTimeMs: 30_000, wallTimeMs: 30_000, memoryMb: limits.memoryKb / 1024 }, this.dir)
       .then((o) => (o.kind === 'finished' ? null : `O Python (WebAssembly) não iniciou: ${o.kind === 'provider_error' ? o.message : o.kind}`))

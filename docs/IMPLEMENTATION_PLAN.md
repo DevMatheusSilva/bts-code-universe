@@ -89,14 +89,20 @@ de hash) e 8 a 19 testes ocultos (1.589 no total).
 E2E Playwright (jornada PRD §17), responsividade, fronteiras de segurança (bundle sem conteúdo privado),
 persistência, fallbacks, README/deploy, relatório final, `challenges:validate --complete`.
 
+### ✅ Fases A–G (desktop) — Python WASI, SQLite, app Tauri, sem Judge0/Docker
+Motor Python em WebAssembly (A, B), SQLite (C), API autocontida (D), shell Tauri (E), remoção do Judge0 e do
+Docker e token na API do app (F), workflow do instalador Windows e documentação (G). Detalhes e números em
+PROGRESS.md. Falta validar o instalador num Windows 11 (ver riscos).
+
 ## Funcionalidades testáveis de forma independente
 
 | Componente | Como é testado |
 |---|---|
-| Harness + avaliação | Python 3.8 real (`packages/challenges`) |
+| Harness + avaliação | Python 3.14 WASI real (`packages/challenges`) |
 | Validador de conteúdo | Fixtures positivas e negativas |
 | Comparadores / tipos | Unitários |
-| Adaptador Judge0 | Mapper com respostas no formato real; integração contra o duplo de teste (Python 3.8); `judge0:check` contra o Judge0 real (Fase 3) |
+| Motor de execução | Isolamento e limites do Python WASI (`wasi.test.ts`); as 100 referências e os 100 códigos iniciais pela API |
+| App desktop | Conferência do `build:sidecar` (banco novo, Python, token, saída ao fechar), também no CI Windows |
 | Motor de conquistas | Funções puras |
 | Progresso / submissões | Integração com SQLite real (arquivo descartável) |
 | YouTube | HTTP mockado; fallback sem chave |
@@ -104,10 +110,10 @@ persistência, fallbacks, README/deploy, relatório final, `challenges:validate 
 
 ## Riscos abertos
 
-1. **Judge0 + cgroup v2** na máquina da usuária (ver `docs/JUDGE0.md`). Sem isso, Run/Submit não funcionam
-   de verdade — a UI mostra o estado com honestidade, mas o critério da Fase 2/3 depende disso.
-2. **Docker não validado no sandbox de desenvolvimento** (não há Docker aqui): Dockerfiles e Compose
-   precisam ser testados na máquina da usuária.
+1. **App desktop não testado num Windows 11**: instalar, abrir, Run/Submit, fechar e desinstalar. O CI gera o
+   instalador e confere a API empacotada no Windows, mas não abre a janela.
+2. **Player do YouTube no WebView2**: o YouTube pode recusar o embed vindo de `http://tauri.localhost`
+   (erro 153). Só dá para ver no Windows.
 3. **Qualidade didática dos 100 desafios** só foi revisada por máquina (validador, força-bruta, similaridade);
    falta uma leitura humana dos textos e uma calibragem de dificuldade com a aprendiz.
 4. **YouTube real não validado aqui** (sem chave neste ambiente): formato de resposta e de erro seguem a

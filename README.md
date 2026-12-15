@@ -71,6 +71,14 @@ pnpm desktop:build                          # instalador NSIS (gere no Windows)
 O `desktop:dev` sobe o próprio Vite: pare o `pnpm dev` antes, porque o Vite não aceita dois servidores do
 mesmo projeto.
 
+**Instalador**: o workflow "App desktop (Windows)" (`.github/workflows/desktop-windows.yml`) gera o `.exe` em
+pull requests, em tags `v*` ou manualmente (aba Actions); ele fica nos artefatos da execução. O instalador não é
+assinado, então o SmartScreen avisa na primeira vez: "Mais informações" → "Executar assim mesmo". Instala por
+usuário, sem pedir administrador.
+
+Para levar o progresso do ambiente de desenvolvimento para o app, pare o `pnpm dev` e feche o app (assim o
+SQLite grava tudo no arquivo principal) e copie `.data/bts.db` para a pasta de dados do app, com o nome `bts.db`.
+
 ## Scripts
 
 | Comando | O que faz |

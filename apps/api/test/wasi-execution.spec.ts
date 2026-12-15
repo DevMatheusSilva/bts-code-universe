@@ -65,3 +65,23 @@ describe('Python WASI ausente', () => {
     expect(res.body.message).toMatch(/não está configurado/);
   });
 });
+
+describe('Python WASI sem conseguir preparar a cópia (app desktop)', () => {
+  let app: NestExpressApplication;
+
+  beforeAll(async () => {
+    app = await createTestApp({ env: { PYTHON_WASI_RUNTIME_DIR: '/proc/bts-sem-permissao/python-wasi' } });
+  });
+  afterAll(async () => app?.close());
+
+  it('a API sobe, o health diz o motivo e o resto funciona', async () => {
+    const http = app.getHttpServer();
+    const health = await request(http).get('/api/health').expect(200);
+    expect(health.body.status).toBe('ok');
+    expect(health.body.checks.find((c: { name: string }) => c.name === 'execution')).toMatchObject({
+      status: 'down',
+      detail: expect.stringMatching(/^Não foi possível preparar o Python/),
+    });
+    await request(http).get('/api/progress').expect(200);
+  });
+});

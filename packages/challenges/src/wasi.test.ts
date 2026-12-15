@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { evaluate } from './evaluate.js';
 import { buildPythonProgram } from './harness.js';
 import type { Signature } from './schema.js';
-import { accessSync, constants, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { capWasmMemory, chmodTree, installWasiRuntime, runWasiPython, wasiPythonVersion, type WasiLimits } from './wasi.js';
@@ -103,6 +103,12 @@ describe('installWasiRuntime (app instalado)', () => {
 
     // Nova versão instalada: a cópia antiga (só-leitura) é trocada.
     fakeRuntime(src, '3.14.10');
+    installWasiRuntime(src, dest);
+    expect(wasiPythonVersion(dest)).toBe('3.14.10');
+
+    // Cópia interrompida (sem o VERSION, que vai por último): a próxima abertura copia de novo.
+    chmodTree(join(dest, 'lib'), true);
+    rmSync(join(dest, 'VERSION'));
     installWasiRuntime(src, dest);
     expect(wasiPythonVersion(dest)).toBe('3.14.10');
     chmodTree(join(dest, 'lib'), true);

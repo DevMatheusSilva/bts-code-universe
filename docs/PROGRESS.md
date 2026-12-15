@@ -741,3 +741,22 @@ Python, sendo que o `node:wasi` não é uma barreira forte.
 - Na máquina de desenvolvimento ficaram o container `bts-code-universe-db-1` (parado), o volume
   `bts-code-universe_db-data` (dados antigos do Postgres, já copiados para o SQLite) e a imagem
   `postgres:18-alpine`. Podem ser apagados com `docker rm`, `docker volume rm` e `docker rmi`.
+
+## Fase G (desktop) — Instalador e documentação (2026-12-14)
+
+- **Workflow `App desktop (Windows)`** (`.github/workflows/desktop-windows.yml`): em `windows-latest`, roda
+  `pnpm desktop:build` e publica o instalador NSIS como artefato. Dispara em pull requests, tags `v*` ou
+  manualmente. O `build:sidecar` dentro dele sobe a API empacotada num banco novo já no Windows: é a primeira
+  conferência automática no sistema alvo (caminhos `C:\…`, cópia do Python, token, saída ao fechar).
+- **`.gitattributes`** com `eol=lf`: o checkout no Windows não troca as quebras de linha do conteúdo e do Python.
+- **Cópia do Python mais robusta no Windows**: sem `rename` de pasta (o antivírus costuma travar arquivos
+  recém-copiados); o `VERSION` é copiado por último e marca a cópia completa; o `rmSync` tenta de novo. Se a
+  preparação falhar, a API sobe mesmo assim e o health mostra o motivo (teste novo).
+- **Documentação**: PRD (arquitetura, banco, §14 execução, variáveis, checklist), plano e README (instalador,
+  SmartScreen, como levar o progresso do dev para o app).
+
+### Para fechar o projeto (só no Windows 11)
+1. Rodar o workflow (abrir um PR desta branch ou disparar pela aba Actions) e baixar o instalador.
+2. Instalar (o SmartScreen avisa: o instalador não é assinado), abrir, resolver um desafio, fechar e reabrir.
+3. Testar o player da Sala de Música (risco do erro 153 do YouTube no WebView2).
+4. Desinstalar.

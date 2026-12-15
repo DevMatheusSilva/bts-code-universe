@@ -962,21 +962,23 @@ Use a modular architecture with clear separation between frontend, backend, pers
 - TypeScript.
 - REST API.
 - Prisma ORM.
-- PostgreSQL.
+- SQLite (a single file in the app's data folder).
 
 ### Code execution
 
-- Judge0 CE or a compatible isolated code execution provider.
+- CPython 3.14 compiled to WebAssembly (WASI), run by the backend in a worker thread with time, memory and
+  output limits, no network, and only a temporary folder visible to the learner's code.
 
 ### Music
 
 - YouTube Data API v3.
 - YouTube IFrame Player API.
 
-### Infrastructure
+### Distribution
 
-- Docker.
-- Docker Compose for local development.
+- Desktop app built with Tauri 2 for Windows 11 (NSIS installer, per-user, no admin rights).
+- The backend runs as a bundled sidecar (an embedded Node.js) on a random local port, protected by a per-launch
+  token. No Docker and no database server.
 - Environment-based configuration.
 
 Use stable, compatible dependency versions at implementation time. Do not blindly install outdated package versions.
@@ -1000,7 +1002,7 @@ Backend responsibilities:
 - Serve challenge metadata.
 - Keep hidden tests private.
 - Manage submissions.
-- Integrate with Judge0.
+- Run learner code in the isolated execution engine.
 - Persist progress.
 - Manage achievements.
 - Integrate with YouTube search.
@@ -1017,8 +1019,9 @@ Database responsibilities:
 
 External services:
 
-- Judge0: code compilation and execution.
 - YouTube: song search and playback.
+
+Code execution is local (Python WASI inside the backend), so the app works offline except for music search.
 
 ## 12.3 Suggested project structure
 
@@ -1063,9 +1066,7 @@ bts-code-universe/
 ├── prisma/
 │   ├── schema.prisma
 │   └── seed/
-├── docker/
 ├── docs/
-├── docker-compose.yml
 ├── .env.example
 └── README.md
 ```
@@ -1076,7 +1077,7 @@ This is a suggested structure, not a reason to force unnecessary complexity into
 
 # 13. Database Design
 
-Use PostgreSQL.
+Use SQLite (one file in the app's data folder, migrated by the backend at startup).
 
 Suggested entities:
 
@@ -1164,7 +1165,7 @@ Fields:
 - memoryUsage
 - createdAt
 
-Do not expose internal Judge0 tokens or sensitive execution information unnecessarily.
+Do not expose internal execution details unnecessarily.
 
 ## UserChallengeProgress
 
@@ -1234,7 +1235,8 @@ This is a critical component.
 
 Never execute arbitrary user-submitted code directly inside the NestJS process or the frontend.
 
-Use Judge0 or another properly isolated execution environment.
+Use a properly isolated execution environment. The implementation uses CPython compiled to WebAssembly (WASI),
+one worker thread per execution, with no network and only a temporary folder visible.
 
 ## 14.1 Execution flow
 
@@ -1242,9 +1244,9 @@ Use Judge0 or another properly isolated execution environment.
 2. The backend validates the request.
 3. The backend retrieves the challenge and its private test cases.
 4. The backend generates an execution harness.
-5. The backend sends the program to Judge0.
-6. Judge0 executes the submission inside its sandbox.
-7. The backend retrieves the result.
+5. The backend runs the program in the Python WASI engine.
+6. The engine enforces the time, memory and output limits.
+7. The backend collects the result.
 8. The backend evaluates the test outcomes.
 9. The backend persists the submission.
 10. The frontend receives a safe, normalized result.
@@ -1298,24 +1300,27 @@ Keep hidden tests in the backend/database.
 
 The backend should only return aggregated hidden-test results.
 
-## 14.4 Judge0 integration
+Desktop exception: an offline app must carry its hidden tests and reference solutions, so they ship inside the
+installation (database and content bundle). They stay out of the interface and of API responses, but anyone who
+opens the installation folder can read them. This is an accepted trade-off of the offline design.
 
-Use the submission API:
+## 14.4 Execution engine (Python WASI)
 
-`POST /submissions/?base64_encoded=false&wait=false`
-
-Then poll the returned token using the appropriate submission endpoint.
-
-Avoid relying on `wait=true`, because it can negatively affect scalability.
+The backend runs CPython 3.14 (WASI build, pinned version and SHA-256) with Node's built-in WASI support, one
+worker thread per execution.
 
 Configure:
 
-- Execution time limits.
-- Memory limits.
+- Per-test time limits (the harness reports progress, so a slow test is cut and earlier results are kept).
+- A total wall-time limit per execution.
+- Memory limits (the WebAssembly memory maximum).
 - Output limits.
-- Process limits where supported.
-- Supported language IDs.
+- A read-only standard library and a per-execution temporary folder.
 - Submission size limits.
+
+Node's WASI is not a strong security boundary. It is acceptable here because the learner runs her own code on
+her own machine; if the app ever runs other people's code, move execution to a separate unprivileged process
+with a hardened runtime.
 
 Do not trust values submitted by the frontend for execution constraints.
 
@@ -1446,7 +1451,7 @@ Test:
 - Challenge retrieval.
 - Hidden test protection.
 - Submission validation.
-- Judge0 adapter.
+- Execution engine and its limits.
 - Execution status mapping.
 - Progress persistence.
 - Achievement unlocking.
@@ -1531,7 +1536,6 @@ Implement:
 - Frontend setup.
 - Backend setup.
 - Database connection.
-- Docker Compose.
 - Environment configuration.
 - Basic routing.
 - Design system.
@@ -1559,7 +1563,7 @@ At this point, at least one complete challenge must be functional end to end.
 
 Implement:
 
-- Judge0 adapter.
+- Execution engine.
 - Execution harness.
 - Hidden tests.
 - Result normalization.
@@ -1628,10 +1632,7 @@ Suggested variables:
 ```env
 NODE_ENV=development
 
-DATABASE_URL=postgresql://...
-
-JUDGE0_BASE_URL=
-JUDGE0_AUTH_TOKEN=
+DATABASE_URL=file:../../.data/bts.db
 
 YOUTUBE_API_KEY=
 
@@ -1645,7 +1646,7 @@ Never commit real API keys or credentials.
 
 The application should still start without YouTube credentials, using the fallback search behavior.
 
-Judge0 should be configurable independently from the application.
+The desktop app sets its own variables (port, database path, token) when it starts the backend.
 
 ---
 
@@ -1721,7 +1722,7 @@ The project is considered complete only when all of the following are true:
 - [ ] Execution is sandboxed.
 - [ ] External service failures are handled.
 - [ ] Environment configuration is documented.
-- [ ] Docker development environment works.
+- [ ] The Windows installer builds and the installed app runs offline.
 
 ### Quality
 
