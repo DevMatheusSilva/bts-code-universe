@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "build:packages": "pnpm --filter './packages/**' build",
+    "build:packages": "pnpm --filter @bts/shared --filter @bts/challenges build",
     "dev": "pnpm build:packages && pnpm --parallel --filter @bts/api --filter @bts/web dev",
     "dev:api": "pnpm build:packages && pnpm --filter @bts/api dev",
     "dev:web": "pnpm --filter @bts/shared build && pnpm --filter @bts/web dev",
