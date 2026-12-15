@@ -1,16 +1,12 @@
 /**
  * Sobe a stack completa para os testes E2E (Playwright), isolada do banco de desenvolvimento:
- *   SQLite descartável → duplos de teste do Judge0 e do YouTube → API (build real, que aplica as migrations
- *   e o seed ao iniciar, como no app desktop) → Vite.
- *
- * ⚠️ O Judge0 aqui é o DUPLO DE TESTE (sem sandbox), para máquinas sem Docker. Para validar com o
- * Judge0 real, rode a API normalmente com JUDGE0_BASE_URL apontando para ele.
+ *   SQLite descartável → duplo de teste do YouTube → API (build real, que aplica as migrations, faz o seed e roda o
+ *   código no Python WASI, como no app desktop) → Vite.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { startFakeJudge0 } from './fake-judge0';
 import { startFakeYoutube } from './fake-youtube';
 
 const API_PORT = Number(process.env.E2E_API_PORT ?? 3100);
@@ -25,8 +21,6 @@ async function main() {
 
   const env = { ...process.env, DATABASE_URL: databaseUrl, NODE_ENV: 'development' as const };
 
-  const judge0 = await startFakeJudge0(0);
-  console.log(`[e2e] duplo de teste do Judge0 em ${judge0.url}`);
   const youtube = await startFakeYoutube(0);
   console.log(`[e2e] duplo de teste do YouTube em ${youtube.apiBaseUrl}`);
 
@@ -38,8 +32,6 @@ async function main() {
         ...env,
         API_PORT: String(API_PORT),
         FRONTEND_URL: `http://localhost:${WEB_PORT}`,
-        EXECUTION_PROVIDER: 'judge0',
-        JUDGE0_BASE_URL: judge0.url,
         YOUTUBE_API_KEY: '',
         YOUTUBE_API_BASE_URL: youtube.apiBaseUrl,
         YOUTUBE_OEMBED_URL: youtube.oembedUrl,
@@ -60,7 +52,6 @@ async function main() {
 
   const stop = async () => {
     for (const c of children) c.kill('SIGTERM');
-    await judge0.close();
     await youtube.close();
     rmSync(dir, { recursive: true, force: true });
     process.exit(0);

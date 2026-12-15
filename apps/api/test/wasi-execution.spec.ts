@@ -14,7 +14,7 @@ describe('execução com o Python WASI (motor de produção)', () => {
   const submit = (sourceCode: string) => request(http).post('/api/submissions/submit').send({ challengeId, language: 'python', sourceCode });
 
   beforeAll(async () => {
-    app = await createTestApp({ env: { EXECUTION_PROVIDER: 'wasi' } });
+    app = await createTestApp();
     http = app.getHttpServer();
     await resetLearnerData(app);
     challengeId = (await request(http).get(`/api/challenges/${challenge.spec.slug}`)).body.id;
@@ -23,7 +23,7 @@ describe('execução com o Python WASI (motor de produção)', () => {
 
   it('/health relata o Python em WebAssembly', async () => {
     const res = await request(http).get('/api/health').expect(200);
-    expect(res.body.checks.find((c: { name: string }) => c.name === 'judge0')).toMatchObject({ status: 'up', detail: expect.stringMatching(/^Python 3\.14\.\d+ \(WebAssembly\)$/) });
+    expect(res.body.checks.find((c: { name: string }) => c.name === 'execution')).toMatchObject({ status: 'up', detail: expect.stringMatching(/^Python 3\.14\.\d+ \(WebAssembly\)$/) });
   });
 
   it('aceita a solução de referência', async () => {
@@ -52,14 +52,14 @@ describe('Python WASI ausente', () => {
   let app: NestExpressApplication;
 
   beforeAll(async () => {
-    app = await createTestApp({ env: { EXECUTION_PROVIDER: 'wasi', PYTHON_WASI_DIR: '/caminho/que/nao/existe' } });
+    app = await createTestApp({ env: { PYTHON_WASI_DIR: '/caminho/que/nao/existe' } });
   });
   afterAll(async () => app?.close());
 
   it('/health relata not_configured e Run/Submit respondem 503', async () => {
     const http = app.getHttpServer();
     const health = await request(http).get('/api/health').expect(200);
-    expect(health.body.checks.find((c: { name: string }) => c.name === 'judge0').status).toBe('not_configured');
+    expect(health.body.checks.find((c: { name: string }) => c.name === 'execution').status).toBe('not_configured');
     const id = (await request(http).get(`/api/challenges/${challenge.spec.slug}`)).body.id;
     const res = await request(http).post('/api/submissions/run').send({ challengeId: id, language: 'python', sourceCode: 'x = 1' }).expect(503);
     expect(res.body.message).toMatch(/não está configurado/);

@@ -11,14 +11,14 @@ export function ApiStatus() {
     tone = 'bg-error';
     label = 'Servidor indisponível';
   } else if (data) {
-    const judge0 = data.checks.find((c) => c.name === 'judge0');
+    const execution = data.checks.find((c) => c.name === 'execution');
     if (data.status !== 'ok') {
       tone = 'bg-error';
       label = 'Banco de dados indisponível';
-    } else if (judge0?.status === 'down') {
+    } else if (execution?.status === 'down') {
       tone = 'bg-warning';
       label = 'Ambiente de execução fora do ar';
-    } else if (judge0?.status !== 'up') {
+    } else if (execution?.status !== 'up') {
       tone = 'bg-warning';
       label = 'Execução de código não configurada';
     } else {
@@ -32,7 +32,7 @@ export function ApiStatus() {
       className="flex items-center gap-2 text-xs text-muted"
       role="status"
       aria-live="polite"
-      title={data?.checks.find((c) => c.name === 'judge0')?.detail}
+      title={data?.checks.find((c) => c.name === 'execution')?.detail}
     >
       <span aria-hidden className={cn('size-2 rounded-full', tone, isPending && 'animate-pulse')} />
       {label}

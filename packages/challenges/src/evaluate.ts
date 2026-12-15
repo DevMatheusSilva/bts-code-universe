@@ -4,7 +4,7 @@ import { parseHarnessOutput } from './harness.js';
 import type { Comparator } from './schema.js';
 
 /**
- * Resultado bruto de uma execução, independente do provedor (Judge0, runner local).
+ * Resultado bruto de uma execução no Python WASI.
  * O adaptador do provedor é responsável por traduzir seus status para estes casos.
  */
 export type ExecutionOutcome =

@@ -8,7 +8,7 @@ const optionalString = z
 
 /**
  * Configuração validada na inicialização. Falha cedo e com mensagem clara se algo obrigatório faltar.
- * Integrações opcionais (Judge0, YouTube) podem ficar vazias: a aplicação sobe e degrada com elegância.
+ * Integrações opcionais (YouTube) podem ficar vazias: a aplicação sobe e degrada com elegância.
  */
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -17,25 +17,18 @@ export const envSchema = z.object({
   API_HOST: z.string().default('127.0.0.1'),
   /** Sidecar do app desktop: encerra a API quando o stdin (pipe do processo pai) fecha. */
   EXIT_ON_STDIN_END: z.stringbool().default(false),
+  /** App desktop: token desta abertura, exigido no header X-BTS-Token de toda requisição. Vazio = sem exigência. */
+  API_TOKEN: optionalString,
   /** Banco SQLite. Caminho relativo à pasta apps/api (onde a API, o Prisma e o seed rodam). */
   DATABASE_URL: z.string().startsWith('file:', { message: 'DATABASE_URL deve ser um SQLite no formato file:caminho/do/banco.db' }),
   FRONTEND_URL: z.string().url().default('http://localhost:5173'),
 
-  /** Motor de execução: 'wasi' (Python em WebAssembly dentro da API) ou 'judge0' (legado, sai na Fase F). */
-  EXECUTION_PROVIDER: z.enum(['wasi', 'judge0']).default('wasi'),
   /** Pasta do runtime Python WASI (python.wasm + lib/). Padrão: a instalada pelo build de @bts/challenges. */
   PYTHON_WASI_DIR: optionalString,
   /** App instalado: pasta gravável para onde o runtime é copiado e de onde roda; a de origem fica intacta. */
   PYTHON_WASI_RUNTIME_DIR: optionalString,
 
-  JUDGE0_BASE_URL: optionalString.pipe(z.string().url().optional()),
-  JUDGE0_AUTH_TOKEN: optionalString,
-  /** Header usado para autenticar no Judge0 (self-hosted: X-Auth-Token). */
-  JUDGE0_AUTH_HEADER: z.string().default('X-Auth-Token'),
-  /** ID da linguagem Python no Judge0. CE 1.13.x: 71 = Python 3.8.1. */
-  JUDGE0_PYTHON_LANGUAGE_ID: z.coerce.number().int().positive().default(71),
-
-  /** Execuções simultâneas enviadas ao Judge0 por este processo da API. */
+  /** Execuções simultâneas (cada uma num worker thread) por processo da API. */
   EXECUTION_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(4),
   /** Execuções aguardando vaga; acima disso a API responde 429. */
   EXECUTION_MAX_QUEUE: z.coerce.number().int().min(0).max(500).default(20),

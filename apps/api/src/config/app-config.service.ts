@@ -11,10 +11,6 @@ export class AppConfigService {
     return this.config.get(key, { infer: true });
   }
 
-  get isJudge0Configured(): boolean {
-    return Boolean(this.get('JUDGE0_BASE_URL'));
-  }
-
   get isYoutubeConfigured(): boolean {
     return Boolean(this.get('YOUTUBE_API_KEY'));
   }

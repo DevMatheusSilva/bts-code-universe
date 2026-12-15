@@ -2,7 +2,7 @@
  * Pacote de conteúdo compilado (dist/content.bundle.json).
  *
  * O `challenge.ts` de cada desafio é TypeScript e só é importável com tsx. Para o seed da API
- * (inclusive em produção/Docker) não depender disso, `pnpm build` gera um JSON com todos os
+ * (inclusive no app desktop) não depender disso, `pnpm build` gera um JSON com todos os
  * desafios já validados pelo schema. O seed lê este arquivo e valida de novo.
  *
  * PRIVADO: contém testes ocultos e soluções de referência. Só o backend lê este arquivo.

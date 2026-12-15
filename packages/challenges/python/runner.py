@@ -1,6 +1,6 @@
 # BTS Code Universe — harness de execução Python.
 #
-# Roda dentro do sandbox (Python WASI ou Judge0). Compatível com Python 3.8+.
+# Roda no Python WASI (CPython 3.14 em WebAssembly). Compatível com Python 3.8+.
 # O backend injeta três constantes no topo deste arquivo:
 #   __BTS_SOURCE__   código do aluno (string)
 #   __BTS_CONFIG__   { "function": str, "params": [TypeNode], "returns": TypeNode, "timeLimit": float }

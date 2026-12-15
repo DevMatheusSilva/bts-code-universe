@@ -111,6 +111,7 @@ async function smokeTest() {
       API_PORT: String(port),
       FRONTEND_URL: 'http://tauri.localhost',
       EXIT_ON_STDIN_END: 'true',
+      API_TOKEN: 'conferencia',
       PYTHON_WASI_RUNTIME_DIR: join(data, 'python-wasi'),
     },
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -122,13 +123,15 @@ async function smokeTest() {
 
   try {
     const base = `http://127.0.0.1:${port}/api`;
+    const headers = { 'x-bts-token': 'conferencia' };
     const health = await waitFor(async () => {
-      const res = await fetch(`${base}/health`).catch(() => null);
+      const res = await fetch(`${base}/health`, { headers }).catch(() => null);
       return res?.ok ? ((await res.json()) as { checks: { name: string; status: string; detail?: string }[] }) : null;
     }, 60_000);
     const down = health.checks.filter((c) => c.name !== 'youtube' && c.status !== 'up');
     if (down.length) throw new Error(`Serviços fora do ar: ${JSON.stringify(down)}`);
-    const progress = (await (await fetch(`${base}/progress`)).json()) as { totalChallenges: number };
+    const progress = (await (await fetch(`${base}/progress`, { headers })).json()) as { totalChallenges: number };
+    if ((await fetch(`${base}/progress`)).status !== 403) throw new Error('A API aceitou uma requisição sem o token');
     if (progress.totalChallenges !== 100) throw new Error(`Seed incompleto: ${progress.totalChallenges} desafios`);
 
     api.stdin.end(); // o app desktop fechou

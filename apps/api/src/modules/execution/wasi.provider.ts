@@ -9,7 +9,7 @@ const RUNNING_AS_ROOT = process.getuid?.() === 0;
 const ROOT_REFUSAL = 'A execução de código está desligada porque a API está rodando como root: rode com um usuário comum.';
 
 /**
- * Python 3.14 compilado para WebAssembly, rodando num worker thread da própria API (sem Docker).
+ * Python 3.14 compilado para WebAssembly, rodando num worker thread da própria API.
  * Isolamento e limites: packages/challenges/src/wasi.ts.
  */
 @Injectable()
@@ -33,7 +33,7 @@ export class WasiProvider implements ExecutionProvider, OnApplicationBootstrap, 
   }
 
   onApplicationBootstrap(): void {
-    if (this.config.get('EXECUTION_PROVIDER') !== 'wasi' || !this.isConfigured() || RUNNING_AS_ROOT) return;
+    if (!this.isConfigured() || RUNNING_AS_ROOT) return;
     const runtimeDir = this.config.get('PYTHON_WASI_RUNTIME_DIR');
     if (runtimeDir) this.dir = installWasiRuntime(this.dir, runtimeDir);
     else protectStdlib(this.dir);

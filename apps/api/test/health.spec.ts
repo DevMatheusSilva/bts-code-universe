@@ -7,7 +7,6 @@ describe('GET /api/health (integração, banco real)', () => {
   let app: NestExpressApplication;
 
   beforeAll(async () => {
-    delete process.env.JUDGE0_BASE_URL;
     delete process.env.YOUTUBE_API_KEY;
     app = await createTestApp();
   });
@@ -17,7 +16,7 @@ describe('GET /api/health (integração, banco real)', () => {
     const res = await request(app.getHttpServer()).get('/api/health').expect(200);
     expect(res.body.status).toBe('ok');
     const byName = Object.fromEntries(res.body.checks.map((c: { name: string; status: string }) => [c.name, c.status]));
-    expect(byName).toEqual({ database: 'up', judge0: 'not_configured', youtube: 'not_configured' });
+    expect(byName).toEqual({ database: 'up', execution: 'up', youtube: 'not_configured' });
   });
 
   it('devolve erros no formato padronizado, sem detalhes internos', async () => {

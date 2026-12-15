@@ -2,6 +2,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
+import { desktopGuard } from './common/desktop-guard';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { AppConfigService } from './config/app-config.service';
 
@@ -14,6 +15,8 @@ export function configureApp(app: NestExpressApplication): INestApplication {
   // Limite de tamanho de requisição (PRD §14.5). Código-fonte tem limite próprio no DTO.
   app.useBodyParser('json', { limit: '128kb' });
   app.enableCors({ origin: config.get('FRONTEND_URL'), credentials: false });
+  const token = config.get('API_TOKEN');
+  if (token) app.use(desktopGuard(token)); // depois do CORS: o preflight não leva o token
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );

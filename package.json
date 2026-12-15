@@ -20,8 +20,7 @@
     "test": "pnpm build:packages && pnpm -r --workspace-concurrency=1 test",
     "challenges:validate": "pnpm --filter @bts/challenges validate",
     "challenges:build-tests": "pnpm --filter @bts/challenges build-tests",
-    "e2e": "playwright test",
-    "judge0:check": "pnpm build:packages && pnpm --filter @bts/api judge0:check"
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0"

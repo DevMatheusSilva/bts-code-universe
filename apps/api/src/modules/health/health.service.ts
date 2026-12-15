@@ -21,8 +21,8 @@ export class HealthService {
       ? { name: 'database', status: 'up' }
       : { name: 'database', status: 'down', detail: 'Não foi possível abrir o banco de dados.' };
 
-    // Execução (WASI ou Judge0, ainda com o nome legado "judge0" até a Fase F). Opcional: não degrada a API.
-    const judge0: HealthCheck = { name: 'judge0', ...(await this.execution.health()) };
+    // Execução de código (Python em WebAssembly). Opcional: não degrada a API.
+    const execution: HealthCheck = { name: 'execution', ...(await this.execution.health()) };
 
     // YouTube: não consulta o Google aqui (gastaria cota); informa a origem da chave e o uso do dia.
     const youtube: HealthCheck = await this.youtubeHealth(database.status === 'up');
@@ -31,7 +31,7 @@ export class HealthService {
       status: database.status === 'up' ? 'ok' : 'degraded',
       version: process.env.npm_package_version ?? '0.1.0',
       uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
-      checks: [database, judge0, youtube],
+      checks: [database, execution, youtube],
     };
   }
 

@@ -4,7 +4,7 @@ config({ path: ['.env', '../../.env'], quiet: true });
 import { defineConfig } from 'prisma/config';
 
 // DATABASE_URL só é exigida por comandos que conectam (migrate, seed, studio).
-// `prisma generate` funciona sem ela (ex.: durante `pnpm install` e no build Docker).
+// `prisma generate` funciona sem ela (ex.: durante `pnpm install`).
 const url = process.env.DATABASE_URL;
 
 export default defineConfig({

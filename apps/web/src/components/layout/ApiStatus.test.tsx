@@ -5,7 +5,7 @@ import { renderApp } from '@/test/render';
 import { API, healthOk, server } from '@/test/server';
 
 describe('indicador de status da API', () => {
-  it('indica tudo pronto quando banco e Judge0 estão ok', async () => {
+  it('indica tudo pronto quando banco e execução estão ok', async () => {
     renderApp('/');
     expect(await screen.findByText(/tudo pronto para codar/i)).toBeInTheDocument();
   });
@@ -13,17 +13,17 @@ describe('indicador de status da API', () => {
   it('avisa quando a execução de código não está configurada', async () => {
     server.use(
       http.get(`${API}/health`, () =>
-        HttpResponse.json({ ...healthOk, checks: [{ name: 'database', status: 'up' }, { name: 'judge0', status: 'not_configured' }] }),
+        HttpResponse.json({ ...healthOk, checks: [{ name: 'database', status: 'up' }, { name: 'execution', status: 'not_configured' }] }),
       ),
     );
     renderApp('/');
     expect(await screen.findByText(/execução de código não configurada/i)).toBeInTheDocument();
   });
 
-  it('distingue Judge0 fora do ar de Judge0 não configurado', async () => {
+  it('distingue execução fora do ar de execução não configurada', async () => {
     server.use(
       http.get(`${API}/health`, () =>
-        HttpResponse.json({ ...healthOk, checks: [{ name: 'database', status: 'up' }, { name: 'judge0', status: 'down', detail: 'Não foi possível falar com o Judge0.' }] }),
+        HttpResponse.json({ ...healthOk, checks: [{ name: 'database', status: 'up' }, { name: 'execution', status: 'down', detail: 'O Python falhou ao iniciar.' }] }),
       ),
     );
     renderApp('/');

@@ -22,8 +22,7 @@ export interface ExecutionLimits {
 
 /**
  * Contrato com o ambiente isolado de execução. O código da aprendiz nunca roda solto no processo da API:
- * só dentro de um sandbox (o WebAssembly num worker thread, ou o Judge0).
- * Implementações: WasiProvider (padrão, Python em WebAssembly) e Judge0Provider (legado, sai na Fase F).
+ * só no Python em WebAssembly, num worker thread (WasiProvider).
  */
 export interface ExecutionProvider {
   readonly name: string;
@@ -43,9 +42,8 @@ export interface ProviderHealth {
 export const EXECUTION_PROVIDER = Symbol('EXECUTION_PROVIDER');
 
 /**
- * Limites por execução (um lote com todos os testes). Precisam ficar dentro dos tetos do
- * judge0.conf (MAX_CPU_TIME_LIMIT=10, MAX_WALL_TIME_LIMIT=20, MAX_MEMORY_LIMIT=256000).
- * O limite por teste é aplicado pelo harness (timeLimitSeconds do desafio).
+ * Limites por execução (um lote com todos os testes): até 20 s no total e 256 MB de memória.
+ * O limite por teste vem do timeLimitSeconds do desafio.
  */
 export function limitsFor(timeLimitSeconds: number): ExecutionLimits {
   const cpuTimeSeconds = Math.min(10, Math.max(3, timeLimitSeconds * 3 + 2));

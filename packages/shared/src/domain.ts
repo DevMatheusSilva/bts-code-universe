@@ -23,7 +23,7 @@ export const TOTAL_CHALLENGES = LEVELS.reduce((sum, l) => sum + l.totalChallenge
 export const LANGUAGES = ['python'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
-/** Status normalizados de execução (PRD §6.5). Independentes do provedor (Judge0). */
+/** Status normalizados de execução (PRD §6.5). */
 export const SUBMISSION_STATUSES = [
   'accepted',
   'wrong_answer',

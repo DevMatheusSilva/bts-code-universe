@@ -20,16 +20,16 @@ passados em situações absurdas envolvendo os sete integrantes do BTS.
 
 - Especificação: [`docs/PRD.md`](docs/PRD.md)
 - Plano e status: [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) · [`docs/PROGRESS.md`](docs/PROGRESS.md)
-- Execução de código: [`docs/JUDGE0.md`](docs/JUDGE0.md) · Autoria de desafios: [`docs/CHALLENGE_AUTHORING.md`](docs/CHALLENGE_AUTHORING.md)
+- Execução de código: [`packages/challenges/src/wasi.ts`](packages/challenges/src/wasi.ts) (isolamento e limites) · Autoria de desafios: [`docs/CHALLENGE_AUTHORING.md`](docs/CHALLENGE_AUTHORING.md)
 
 ## Estrutura
 
 ```
 apps/api              NestJS + Prisma + SQLite (REST em /api, Swagger em /api/docs)
 apps/web              React + Vite + Tailwind
+apps/desktop          App desktop Tauri 2 (Windows 11): interface, API e Python embutidos
 packages/shared       Contratos públicos (tipos/constantes) — seguro para o navegador
 packages/challenges   Desafios, harness Python, avaliação e validador — PRIVADO, só backend/ferramentas
-docker/               Dockerfiles, nginx e configuração do Judge0
 ```
 
 ## Pré-requisitos
@@ -81,8 +81,7 @@ mesmo projeto.
 | `pnpm build` | Build de produção |
 | `pnpm --filter @bts/api build:sidecar` | API autocontida para o app desktop em `apps/api/sidecar/` (um arquivo + Python + migrations), conferida subindo num banco novo |
 | `pnpm challenges:validate` | Valida o banco de desafios executando as soluções pelo harness e runtime de produção (Python WASI) |
-| `pnpm judge0:check` | Verifica o Judge0 configurado de verdade (limites, rede, todas as referências). `--record` grava respostas para os testes |
-| `pnpm e2e` | Jornada E2E no navegador (Playwright): sobe banco descartável, API real, web e o **duplo de teste** do Judge0 (que roda o código com `PYTHON_BIN`, padrão `python3.8`) |
+| `pnpm e2e` | Jornada E2E no navegador (Playwright): sobe banco descartável, API real (com o Python WASI) e web |
 | `pnpm challenges:build-tests` | Gera os testes ocultos a partir dos geradores (referência × força-bruta) |
 
 ## Variáveis de ambiente

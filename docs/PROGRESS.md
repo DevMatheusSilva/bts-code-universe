@@ -702,3 +702,42 @@ A API agora prepara o próprio banco e pode ser empacotada numa pasta que roda s
   153). Não dá para testar no Linux, onde a origem é outra.
 - Abrir o app duas vezes sobe duas APIs no mesmo banco (o SQLite aguenta, mas não é o ideal); um plugin de
   instância única resolveria.
+
+## Segurança do app desktop — token por abertura (2026-12-14)
+
+Achado da revisão de segurança da Fase E: a API do app escutava em `127.0.0.1` sem autenticação. Uma página
+aberta no navegador poderia chamá-la, inclusive por DNS rebinding, e ler a chave do YouTube ou executar
+Python, sendo que o `node:wasi` não é uma barreira forte.
+
+- O shell gera 32 bytes aleatórios a cada abertura e passa à API (`API_TOKEN`) e à página
+  (`window.__BTS_API_TOKEN__`, só no frame principal: o iframe do YouTube não vê).
+- Com `API_TOKEN`, a API exige o header `X-BTS-Token` (comparação em tempo constante) e um `Host` local em
+  toda requisição; o preflight de CORS passa antes. Sem `API_TOKEN` (dev, testes), nada muda.
+- Verificado: 4 testes de integração (token, outro token, Host de fora, preflight), teste do `api-client`, a
+  conferência do `build:sidecar` (sem token → 403) e o app real no Linux (as requisições da webview passam,
+  `curl` sem token recebe 403).
+
+## Fase F (desktop) — Judge0 e Docker removidos (2026-12-14)
+
+- **Saíram**: o `Judge0Provider`, o mapeamento de status, as respostas gravadas (`__recorded__`), o
+  `judge0:check`, os duplos de teste do Judge0, as variáveis `JUDGE0_*` e `EXECUTION_PROVIDER`, o
+  `docs/JUDGE0.md`, `docker/`, `docker-compose.yml` e `.dockerignore`.
+- **Health**: o check `judge0` virou `execution` (API e web).
+- **Testes que usavam o duplo do Judge0 agora rodam no Python WASI real**: Run/Submit ponta a ponta, as 100
+  referências aceitas e os 100 códigos iniciais reprovados pela API, o clique repetido (429, com um laço
+  infinito) e o E2E. A garantia de que o programa só recebe argumentos (nenhuma saída esperada) continua
+  testada, agora com um spy no provider. Os testes de Judge0 sobrecarregado ou travado saíram junto com ele.
+- `pnpm test` não precisa mais do Python 3.8 (só o `challenges:build-tests` usa).
+
+### Verificação
+| Verificação | Resultado |
+|---|---|
+| Testes | shared 23, web 54, challenges 54, API 190; ~5 min no total |
+| E2E (Playwright) | 4/4, com o código rodando no Python WASI |
+| Dev | health: banco, `execution` (Python 3.14.9) e YouTube `up` |
+
+### Pendências
+- O PRD ainda descreve o Judge0 (§6.4, §14): atualizar na Fase G, junto com o restante da documentação.
+- Na máquina de desenvolvimento ficaram o container `bts-code-universe-db-1` (parado), o volume
+  `bts-code-universe_db-data` (dados antigos do Postgres, já copiados para o SQLite) e a imagem
+  `postgres:18-alpine`. Podem ser apagados com `docker rm`, `docker volume rm` e `docker rmi`.

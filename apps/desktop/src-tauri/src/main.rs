@@ -28,7 +28,11 @@ fn main() {
     let app = tauri::Builder::default()
         .setup(|app| {
             let port = TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
-            let child = start_api(app.handle(), port)?;
+            // Token desta abertura: só a página do app o conhece, então outras páginas do navegador não usam a API.
+            let mut bytes = [0u8; 32];
+            getrandom::fill(&mut bytes).map_err(|e| e.to_string())?;
+            let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+            let child = start_api(app.handle(), port, &token)?;
             app.manage(Api(Mutex::new(Some(child))));
 
             WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
@@ -36,7 +40,9 @@ fn main() {
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(900.0, 600.0)
                 .visible(false)
-                .initialization_script(format!("window.__BTS_API_URL__ = 'http://127.0.0.1:{port}/api';"))
+                .initialization_script(format!(
+                    "window.__BTS_API_URL__ = 'http://127.0.0.1:{port}/api'; window.__BTS_API_TOKEN__ = '{token}';"
+                ))
                 // Links externos (target=_blank, window.open) abrem no navegador padrão.
                 .on_new_window(|url, _| {
                     if matches!(url.scheme(), "http" | "https") {
@@ -63,7 +69,7 @@ fn main() {
 }
 
 /// API com banco e log (`api.log`, refeito a cada abertura) na pasta de dados do app.
-fn start_api(app: &AppHandle, port: u16) -> Result<Child, Box<dyn std::error::Error>> {
+fn start_api(app: &AppHandle, port: u16, token: &str) -> Result<Child, Box<dyn std::error::Error>> {
     let data = app.path().app_data_dir()?;
     fs::create_dir_all(&data)?;
     let api = app.path().resource_dir()?.join("api");
@@ -85,6 +91,7 @@ fn start_api(app: &AppHandle, port: u16) -> Result<Child, Box<dyn std::error::Er
         .env("DATABASE_URL", format!("file:{}", db.display()))
         .env("API_HOST", "127.0.0.1")
         .env("API_PORT", port.to_string())
+        .env("API_TOKEN", token)
         .env("FRONTEND_URL", ORIGIN)
         .env("EXIT_ON_STDIN_END", "true")
         // O Python roda de uma cópia na pasta de dados: a pasta de instalação nunca é alterada.

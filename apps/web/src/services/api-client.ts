@@ -1,8 +1,9 @@
 import type { ApiErrorBody } from '@bts/shared';
 
 // No app desktop, o shell Tauri injeta a URL da API (porta escolhida a cada abertura) antes da página carregar.
-const injected = (globalThis as { __BTS_API_URL__?: string }).__BTS_API_URL__;
-const BASE_URL = (injected ?? (import.meta.env.VITE_API_URL as string | undefined))?.replace(/\/$/, '') ?? '/api';
+const desktop = globalThis as { __BTS_API_URL__?: string; __BTS_API_TOKEN__?: string };
+const BASE_URL = (desktop.__BTS_API_URL__ ?? (import.meta.env.VITE_API_URL as string | undefined))?.replace(/\/$/, '') ?? '/api';
+const TOKEN_HEADER: Record<string, string> = desktop.__BTS_API_TOKEN__ ? { 'X-BTS-Token': desktop.__BTS_API_TOKEN__ } : {};
 
 /** Erro de API normalizado. `isNetworkError` distingue "servidor fora do ar" de erro de negócio. */
 export class ApiError extends Error {
@@ -24,7 +25,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   try {
     res = await fetch(`${BASE_URL}${path}`, {
       ...init,
-      headers: { Accept: 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
+      headers: { Accept: 'application/json', ...TOKEN_HEADER, ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
     });
   } catch {
     throw new ApiError('Não foi possível falar com o servidor. Verifique se a API está rodando.', 0, [], true);
